@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>W01-L04: Vòng đời object & GC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* ================= KHUNG CHUNG — KHÔNG SỬA PHẦN NÀY =================
+   Giao diện chung cho mọi lab của khoá học. Lab chỉ thêm CSS riêng ở cuối thẻ style.
+   Màu: dùng các biến bên dưới. Muốn thêm màu riêng: khai báo biến mới trong :root ở phần CSS riêng. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9edf0,#131619);--panel:light-dark(#dde3e8,#1b1f23);--card:light-dark(#ffffff,#1f2428);
+--ink:light-dark(#0f1316,#e8ecef);--mute:light-dark(#4d5761,#9ba6af);--line:light-dark(#bcc4cb,#333b42);
+--red:light-dark(#d4231a,#ff5a4e);--blue:light-dark(#1f62c7,#6aa8ff);--green:light-dark(#1d8048,#4cc983);
+--amber:light-dark(#a86200,#ffb347);--violet:light-dark(#6a42c2,#b096f7);
+--term:#0f1215;--termink:#d6dde3;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:'Inter Tight',Inter,system-ui,sans-serif;line-height:1.12;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,46px)}h2{font-size:clamp(22px,2.8vw,30px);margin-bottom:6px}h3{font-size:18px}h4{font-size:15px;margin:14px 0 6px}
+p{margin:.45em 0;max-width:72ch}a{color:var(--blue)}
+code,pre{font-family:var(--mono)}code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header.top{background:var(--panel);border-bottom:1px solid var(--line)}
+header.top .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px 32px;align-items:end}
+.goal{color:var(--mute);font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipx{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.progress{font-size:14px;color:var(--mute)}.progress b{color:var(--ink)}
+.simnote{font-size:13px;color:var(--mute)}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--ink);display:flex;gap:2px;overflow-x:auto;padding:0 max(4vw,16px);scrollbar-width:none}
+nav.tabs a{flex:none;color:var(--bg);text-decoration:none;padding:12px 14px;font-weight:600;font-size:15px;border-bottom:3px solid transparent;min-height:44px}
+nav.tabs a.on{border-color:var(--red)}nav.tabs a.home{opacity:.75}
+nav.tabs a:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.view{display:none}.view.on{display:block}
+.lab{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stack>*+*{margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.ctrl .row{margin:12px 0}
+.ctrl label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.ctrl output{font-family:var(--mono);font-weight:400;white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 0}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.fig{position:relative;min-height:300px}.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:12px}
+.tile{background:var(--panel);border-radius:8px;padding:8px 12px}
+.tile small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.tile b{font:700 clamp(20px,2.3vw,26px)/1.2 'Inter Tight',sans-serif;white-space:nowrap}
+.tile.bad b{color:var(--red)}
+pre.term{background:var(--term);color:var(--termink);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;overflow:auto;margin:0;white-space:pre}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.pq,.ch,.iq{border-top:1px solid var(--line);padding:14px 0}.pq:first-child,.ch:first-child,.iq:first-child{border-top:0}
+.sc{color:var(--mute);font-size:15px;margin:0 0 4px}
+.opts{display:grid;gap:6px;margin-top:8px}
+.opt{text-align:left;font-weight:500;padding:9px 12px;height:auto;line-height:1.4}
+.opt.pick{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.opt.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.opt.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.why{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:8px}
+.verdict{font-weight:700}.verdict.ok{color:var(--green)}.verdict.no{color:var(--red)}
+.alert{background:color-mix(in srgb,var(--red) 14%,var(--card));border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-weight:600}
+.alert span{display:block;font-size:12px;color:var(--red);letter-spacing:.02em}
+.inc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tools button small{font-weight:400;color:var(--mute);margin-left:6px}
+.tools button.used{border-style:dashed;opacity:.7}
+.journal{max-height:520px;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+.journal .cmd{color:#7cb8ff}.journal .warn{color:#ffab5e}
+.score{font:700 22px 'Inter Tight',sans-serif}
+.aline{font:13px/1.9 var(--mono);overflow-wrap:anywhere;background:var(--term);color:var(--termink);padding:2px 10px}
+.aline:first-child{border-radius:8px 8px 0 0;padding-top:8px}.aline:last-child{border-radius:0 0 8px 8px;padding-bottom:8px}
+.tok.has{cursor:pointer;border-bottom:1px dashed #7cb8ff;border-radius:3px}
+.tok.has:hover,.tok.sel{background:#2a3a55}
+.explain{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
+.ids{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}.ids span{font:12px var(--mono);color:var(--mute)}
+.rate button{min-height:36px;font-size:14px;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.done-mark{color:var(--green);font-weight:700}
+.labErr{background:#d4231a;color:#fff;padding:10px 16px;font:14px var(--mono);white-space:pre-wrap}
+@media(max-width:900px){.lab,.inc,header.top .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}pre.term{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* ================= HẾT KHUNG CHUNG ================= */
+
+/* ================= CSS RIÊNG CỦA LAB ================= */
+:root{
+ --dead:light-dark(#b4bcc4,#3b444d);
+ --hole:light-dark(#eef2f5,#161a1e);
+ --cyan:light-dark(#0e7c86,#4fd1db);
+}
+.gc-fig{min-height:380px}
+.graph-fig{min-height:320px;cursor:pointer}
+.sim-event{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--panel);border-left:3px solid var(--blue);font-size:13px;line-height:1.45}
+.sim-event.warn{border-left-color:var(--amber)}
+.sim-event.bad{border-left-color:var(--red)}
+.sub-panel{display:none;margin-top:12px}.sub-panel.on{display:block}
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
+.ref-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.ref-card.alive{border-left:4px solid var(--green)}
+.ref-card.cleared{border-left:4px solid var(--red);opacity:.88}
+.ref-card.queued{border-left:4px solid var(--violet)}
+.ref-badge{display:inline-block;font:600 12px var(--mono);padding:2px 7px;border-radius:99px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
+.step-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:10px}
+.step-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px}
+.step-item.on{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.step-item.warn{border-color:var(--amber);box-shadow:inset 0 0 0 2px var(--amber)}
+.mem-box{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px;padding:12px;border-radius:8px;background:var(--panel);font-family:var(--mono);font-size:13px}
+.pick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:10px}
+.pick-res{background:var(--panel);border-left:4px solid var(--blue);border-radius:8px;padding:12px;margin-top:12px}
+.pick-res.warn{border-left-color:var(--amber)}
+.edge-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.edge-list button{min-height:36px;font-size:13px;padding:0 10px}
+@media(max-width:600px){.gc-fig{min-height:340px}.graph-fig{min-height:290px}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+ <div>
+  <h1 id="labTitle"></h1>
+  <p class="goal" id="labGoal"></p>
+  <div class="chips" id="labChips"></div>
+ </div>
+ <div>
+  <p class="progress" id="labProgress"></p>
+  <p class="simnote">Số liệu trong mô phỏng đến từ mô hình đơn giản hoá (xem tab Ghi chú → Giả định), dùng để thấy xu hướng và quan hệ nhân quả, không phải benchmark.</p>
+ </div>
+</div></header>
+
+<nav class="tabs" data-lab="nav" aria-label="Các phần của lab">
+ 
+ <a href="#hoc">Mô phỏng</a><a href="#dieutra">Ca trực</a><a href="#doc">Đọc log thật</a><a href="#thuthach">Thử thách</a><a href="#phongvan">Phỏng vấn</a><a href="#ghichu">Ghi chú</a>
+</nav>
+
+<main>
+<!-- ============ MÔ PHỎNG + DỰ ĐOÁN ============ -->
+<section class="view" id="v-hoc" data-lab="sim">
+ <div class="band"><div class="wrap stack">
+  <div class="lab">
+   <div class="card" id="stage">
+    <div class="bar">
+     <h2 id="stageTitle">Generational Heap &amp; 3 thuật toán GC</h2>
+     <div class="btns">
+      <button class="pri" id="btnPlay">Tạm dừng</button>
+      <button id="btnStepGC">+ 1 chu kỳ GC</button>
+      <button id="btnReset">Chạy lại</button>
+     </div>
+    </div>
+    <div class="fig gc-fig" id="gcFig"><canvas id="gcCanvas" aria-label="Mô phỏng Heap và thuật toán Garbage Collection"></canvas></div>
+    <div class="legend" id="gcLegend"></div>
+    <div class="sim-event" id="gcEvent">Ghi chú mô phỏng: đang khởi động...</div>
+    <div class="tiles" id="readouts"></div>
+   </div>
+
+   <aside class="card ctrl" id="controls">
+    <h3>Kịch bản</h3>
+    <div class="btns" id="presetBar" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:14px">
+     <label>Thuật toán thu gom</label>
+     <div class="btns" id="algoSeg" style="margin-top:6px"></div>
+    </div>
+    <div id="ranges"></div>
+    <div class="row"><label>Tốc độ</label><div class="btns" id="speedSeg"></div></div>
+   </aside>
+  </div>
+
+  <!-- PHÒNG THÍ NGHIỆM BỔ TRỢ: ĐỒ THỊ GC ROOTS, REFERENCE TYPES, 5 BƯỚC NEW & CHỌN COLLECTOR -->
+  <div class="card" id="graphCard">
+   <div class="bar">
+    <h2>Đồ thị GC Roots, Reference Types &amp; Vòng đời Object</h2>
+    <div class="btns" id="subModeSeg"></div>
+   </div>
+
+   <!-- 1. Đồ thị GC Roots -->
+   <div class="sub-panel on" id="sub-graph">
+    <div class="bar">
+     <div class="btns" id="graphSceneSeg"></div>
+     <div class="btns">
+      <button class="pri" id="btnTrace">▶ Chạy Mark (BFS)</button>
+      <button id="btnSweepGraph">Thu gom unreachable</button>
+      <button id="btnResetGraph">Khôi phục đồ thị</button>
+     </div>
+    </div>
+    <p class="hint">Bấm trực tiếp vào mũi tên tham chiếu trên hình (hoặc nút cắt cạnh bên dưới) để đặt <code>ref = null</code>, rồi bấm <b>Chạy Mark</b> để thấy GC trace từ 4 loại GC Root.</p>
+    <div class="fig graph-fig" id="graphFig"><canvas id="graphCanvas" aria-label="Đồ thị object và GC Roots"></canvas></div>
+    <div class="edge-list" id="edgeToggles"></div>
+    <div class="sim-event" id="graphNote">Đồ thị sẵn sàng: chọn cắt một cạnh rồi bấm <b>Chạy Mark</b>.</div>
+   </div>
+
+   <!-- 2. Reference Types & WeakHashMap -->
+   <div class="sub-panel" id="sub-refs">
+    <div class="bar">
+     <div class="btns">
+      <button class="pri" id="btnRefGC">▶ Chạy 1 chu kỳ GC</button>
+      <button id="btnRefPressure" aria-pressed="false">Bật áp lực sắp OOM</button>
+      <button id="btnWeakTrap" aria-pressed="false">Bẫy WeakHashMap: value trỏ ngược key</button>
+      <button id="btnRefReset">Khởi tạo lại</button>
+     </div>
+    </div>
+    <div class="ctrl" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px" id="refRanges"></div>
+    <div class="sim-event" id="refSummary">Mọi đối tượng đang chỉ còn loại reference tương ứng (đã bỏ strong ref cho Soft/Weak/Phantom).</div>
+    <div class="ref-grid" id="refGrid"></div>
+   </div>
+
+   <!-- 3. 5 bước bên trong new -->
+   <div class="sub-panel" id="sub-new">
+    <div class="bar">
+     <p class="hint" style="margin:0">Theo dõi từng bước JVM tạo <code>Person p = new Person("An", 25)</code> và vùng rủi ro <i>unsafe publication</i> giữa bước 2 và 5.</p>
+     <div class="btns">
+      <button id="btnNewPrev">← Bước trước</button>
+      <button class="pri" id="btnNewNext">Bước tiếp →</button>
+     </div>
+    </div>
+    <div class="step-cards" id="newSteps"></div>
+    <div class="mem-box" id="newMem"></div>
+    <div class="scroll" style="margin-top:12px">
+     <table>
+      <thead><tr><th>Cách tạo object</th><th>Gọi constructor?</th><th>Lưu ý Senior</th></tr></thead>
+      <tbody>
+       <tr><td><code>new Person("An", 25)</code></td><td>Có (<code>invokespecial &lt;init&gt;</code>)</td><td>Cấp phát nhanh trong TLAB (bump pointer, không cần lock Eden).</td></tr>
+       <tr><td><code>Constructor.newInstance()</code></td><td>Có</td><td>Thay cho <code>Class.newInstance()</code> (đã deprecated từ Java 9).</td></tr>
+       <tr><td><code>p.clone()</code></td><td>Không (copy memory)</td><td>Mặc định là <b>shallow copy</b>: field tham chiếu trỏ chung object con!</td></tr>
+       <tr><td><code>ObjectInputStream.readObject()</code></td><td>Không (của class đó)</td><td>Khôi phục từ bytes (chỉ gọi constructor không tham số của lớp cha không Serializable đầu tiên).</td></tr>
+      </tbody>
+     </table>
+    </div>
+   </div>
+
+   <!-- 4. Chọn GC Collector & Cơ chế Barrier -->
+   <div class="sub-panel" id="sub-pick">
+    <p class="hint">Chọn điều kiện vận hành để xem collector phù hợp (Java 17 là nền, ghi rõ điểm mới ở Java 21+) và cơ chế barrier tương ứng. Để mô phỏng G1 theo từng region, humongous &amp; safepoint TTSP, xem thêm <a href="13-tuning-profiling.html">Lab W01-L13: Tuning &amp; profiling</a>.</p>
+    <div class="pick-grid" id="collectorControls"></div>
+    <div class="pick-res" id="collectorResult"></div>
+    <div class="scroll" style="margin-top:12px">
+     <table>
+      <thead><tr><th>Collector</th><th>Cơ chế cốt lõi &amp; Barrier</th><th>STW ở đâu</th><th>Ghi chú JDK 17 vs 21+</th></tr></thead>
+      <tbody>
+       <tr><td><b>Serial</b></td><td>Copying (Young) + Mark-Compact (Old), 1 luồng</td><td>Toàn bộ GC</td><td>Mặc định khi container &lt; 2 CPU hoặc &lt; ~1792 MB RAM.</td></tr>
+       <tr><td><b>Parallel</b></td><td>Copying + Mark-Compact song song nhiều luồng</td><td>Toàn bộ GC</td><td>Tối ưu throughput (batch); duy nhất có <code>UseGCOverheadLimit</code>.</td></tr>
+       <tr><td><b>G1</b></td><td>Region-based + Copying + Incremental Compact; <b>RSet</b> (Card Table + Post-Write Barrier) &amp; <b>SATB</b> Pre-Write Barrier</td><td>Evacuation (Young/Mixed), Initial Mark (gộp Young), Remark</td><td>Mặc định trên server-class (≥ 2 CPU, ≥ ~1792 MB). Adaptive IHOP bật sẵn.</td></tr>
+       <tr><td><b>ZGC</b></td><td><b>Colored Pointers</b> (<code>M0</code>, <code>M1</code>, <code>Remapped</code>, <code>Finalizable</code>) + <b>Load Barrier</b> tự sửa pointer</td><td>Đồng bộ cực ngắn (&lt; 1 ms); quét thread stack concurrent từ JDK 16 (JEP 376)</td><td>JDK 17: 1 thế hệ (cần headroom 2–3× live). JDK 21: <code>-XX:+ZGenerational</code> (mặc định JDK 23, bỏ bản cũ JDK 24).</td></tr>
+       <tr><td><b>Shenandoah</b></td><td><b>Load Reference Barriers (LRB)</b> + forwarding pointer đặt trong Mark Word (từ JDK 13, không tốn thêm word Brooks)</td><td>Đồng bộ cực ngắn (&lt; 1–10 ms)</td><td>Có trong bản OpenJDK (Red Hat, Temurin…), <b>không có</b> trong Oracle JDK.</td></tr>
+      </tbody>
+     </table>
+    </div>
+   </div>
+  </div>
+
+  <div class="card" data-lab="predict">
+   <h2>Dự đoán trước, rồi chạy để kiểm chứng</h2>
+   <p class="hint">Chọn đáp án trước. Bấm "Chạy kiểm chứng" để mô phỏng chạy đúng kịch bản đó, rồi đọc giải thích.</p>
+   <div id="predictBox"></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- ============ CA TRỰC (on-call) ============ -->
+<section class="view" id="v-dieutra" data-lab="diagnose">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Ca trực: chẩn đoán từ triệu chứng</h2><p class="hint">Mỗi công cụ tốn thời gian. Có công cụ vô ích, có công cụ làm mất bằng chứng. Chọn đúng công cụ, chẩn đoán, rồi chọn cách sửa.</p></div>
+  <div class="btns" id="incPick"></div>
+  <div class="card" id="incBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ ĐỌC TÀI LIỆU THẬT ============ -->
+<section class="view" id="v-doc" data-lab="artifact">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Đọc output thật</h2><p class="hint">Bấm vào phần có gạch chân để xem nghĩa của nó.</p></div>
+  <div class="btns" id="artPick"></div>
+  <div class="card"><div id="artBox"></div><div class="explain" id="artExplain">Chọn một phần có gạch chân.</div><p class="hint" id="artNote"></p></div>
+ </div></div>
+</section>
+
+<!-- ============ THỬ THÁCH ============ -->
+<section class="view" id="v-thuthach" data-lab="challenge">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Thử thách</h2><p class="hint">Quay lại tab Mô phỏng, chỉnh tham số cho đạt mục tiêu, rồi bấm Kiểm tra.</p></div>
+  <div class="card" id="chBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ PHỎNG VẤN ============ -->
+<section class="view" id="v-phongvan" data-lab="interview">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Câu hỏi phỏng vấn</h2><p class="hint">Tự trả lời thành tiếng trước khi mở ý chính. Câu nào chưa vững thì mở thí nghiệm liên quan.</p></div>
+  <div class="card" id="ivBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ GHI CHÚ: ĐÍNH CHÍNH, GIẢ ĐỊNH, NGUỒN ============ -->
+<section class="view" id="v-ghichu" data-lab="corrections">
+ <div class="band"><div class="wrap stack">
+  <div class="card"><h2>Đính chính tài liệu</h2><p class="hint">Những chỗ bài viết gốc chưa chính xác, đã kiểm chứng với nguồn chính thức.</p><div id="corrBox"></div></div>
+  <div class="card" data-lab="assumptions"><h2>Giả định của mô hình</h2><p class="hint">Mọi con số trong mô phỏng được tính từ các hằng số này.</p><div class="scroll" id="modelBox"></div></div>
+  <div class="card" data-lab="sources"><h2>Nguồn</h2><div id="srcBox"></div></div>
+ </div></div>
+</section>
+</main>
+
+<!-- ================= NỘI DUNG CỦA LAB (JSON) ================= -->
+<script type="application/json" id="lab-data">
+{
+ "id": "W01-L04",
+ "title": "Vòng đời object & GC",
+ "goal": "Thấy tận mắt GC Roots, 4 loại reference, 3 thuật toán thu gom (Mark-Sweep / Mark-Compact / Copying) và cách Survivor tràn gây Premature Promotion.",
+ "tier": "full",
+ "sources": [
+  {"code": "F03", "path": "week-01-java-core/foundation/F03-object-lifecycle.md"},
+  {"code": "S02", "path": "week-01-java-core/02-gc-algorithms.md"}
+ ],
+ "refs": [
+  {"code": "S01", "path": "week-01-java-core/01-jvm-architecture.md", "sections": "§3.2–3.3"}
+ ],
+ "related": [
+  {"id": "W01-L02", "title": "Stack, heap & tham chiếu", "href": "02-stack-heap.html"},
+  {"id": "W01-L12", "title": "Sự cố production", "href": "12-production-incidents.html"},
+  {"id": "W01-L13", "title": "Tuning & profiling", "href": "13-tuning-profiling.html"}
+ ],
+ "predict": [
+  {
+   "id": "p1",
+   "scenario": "Ứng dụng cấp phát 90 MB/s, 82% object chết trẻ ở Eden, 18% còn lại sống trung bình 1–2 giây rồi chết (không hề có memory leak). Ta thu nhỏ mỗi vùng Survivor S0/S1 xuống còn 4 MB.",
+   "q": "Điều gì xảy ra với Tenuring Threshold hiệu dụng và Old Gen?",
+   "options": [
+    "Chỉ làm Minor GC chạy dày hơn một chút, Old Gen vẫn gần như trống",
+    "Tenuring Threshold tụt xuống 1, object trung hạn bị đẩy sớm lên Old Gen gây Full GC",
+    "JVM tự tăng MaxTenuringThreshold vượt 15 để giữ object lại ở Young Gen",
+    "Không có tác động vì đa số object (82%) đã chết ngay trong Eden"
+   ],
+   "answer": 1,
+   "why": "HotSpot áp dụng luật <code>TargetSurvivorRatio = 50%</code> (2 MB trên Survivor 4 MB): chỉ riêng nhóm object sống sót tuổi 1 đã vượt 2 MB và tràn luôn vùng 4 MB. Kết quả là <b>Tenuring Threshold tụt về 1</b>, ép các object đáng lẽ chỉ sống 1–2 giây bị <b>premature promotion</b> lên Old Gen. Old Gen đầy nhanh và nổ Full GC, nhưng ngay sau Full GC lại giảm sâu vì object đó lúc này đã chết.",
+   "preset": "prematurePromo"
+  },
+  {
+   "id": "p2",
+   "scenario": "Giữ nguyên kích thước Eden (48 MB) và tốc độ cấp phát 80 MB/s, nhưng tỷ lệ chết trẻ giảm từ 92% xuống 55% (nhiều object sống sót qua mỗi Minor GC hơn).",
+   "q": "Thời gian pause của mỗi lần Young GC (thuật toán Copying) sẽ thay đổi ra sao?",
+   "options": [
+    "Giữ nguyên vì dung lượng vùng Eden vẫn là 48 MB",
+    "Giảm xuống vì lượng rác cần dọn ít đi",
+    "Tăng mạnh gấp nhiều lần vì Copying GC tốn thời gian tỉ lệ với lượng object sống phải copy",
+    "Không đổi cho đến khi Old Gen đầy hẳn"
+   ],
+   "answer": 2,
+   "why": "Thuật toán <b>Copying (Semi-space)</b> không quét hay xoá từng object chết: nó chỉ trace từ GC Roots rồi <b>copy object sống</b> sang To-space và bỏ nguyên vùng cũ. Do đó pause của Young GC tỉ lệ thuận với lượng dữ liệu <i>sống</i> (live set) cần di chuyển, không tỉ lệ với kích thước Eden hay lượng rác.",
+   "preset": "highSurvival"
+  },
+  {
+   "id": "p3",
+   "scenario": "Heap 256 MB dùng thuật toán Mark-Sweep. Sau vài chu kỳ cấp phát và giải phóng xen kẽ nhiều object nhỏ, tổng bộ nhớ trống vẫn còn hơn 100 MB. Lúc này app tạo một mảng liên tục 10 MB.",
+   "q": "Chuyện gì có thể xảy ra khi cấp phát mảng 10 MB đó?",
+   "options": [
+    "Cấp phát thất bại do phân mảnh (không đủ khối 10 MB liền kề), buộc phải chạy GC/compact khẩn cấp",
+    "Luôn thành công ngay lập tức bằng bump pointer vì còn trống tới > 100 MB",
+    "JVM tự chia mảng 10 MB thành nhiều mảnh 1–2 MB rải rác vào các lỗ trống",
+    "JVM tự động đổi sang Copying ngay trong lần cấp phát đó"
+   ],
+   "answer": 0,
+   "why": "Mảng trong Java yêu cầu vùng nhớ vật lý <b>liên tục</b>. Mark-Sweep xoá object chết tại chỗ mà không dồn, để lại các lỗ hổng rải rác (<b>fragmentation</b>). Khi khối trống liên tục lớn nhất (<code>maxContiguousFree</code>) nhỏ hơn 10 MB dù tổng trống > 100 MB, cấp phát bằng free-list thất bại và phải kích hoạt compact tốn kém.",
+   "preset": "markSweepFrag"
+  },
+  {
+   "id": "p4",
+   "scenario": "Một <code>static List</code> nhận thêm dữ liệu 10 MB/s mà quên xoá (memory leak). Theo dõi đường đáy (baseline) của Old Gen và thời gian pause sau mỗi lần Full GC.",
+   "q": "Xu hướng nào sẽ xuất hiện trên biểu đồ?",
+   "options": [
+    "Mức đáy Old Gen về gần 0 sau mỗi Full GC nhờ compaction",
+    "Thời gian mỗi lần Full GC giữ nguyên vì tổng heap vẫn là 256 MB",
+    "GC nhận ra phần tử trong list lâu không được đọc nên tự thu gom sau 15 chu kỳ",
+    "Mức đáy Old Gen tăng dần sau mỗi Full GC (răng cưa đi lên) và Full GC càng lúc càng chậm trước khi OOM"
+   ],
+   "answer": 3,
+   "why": "Vì <code>static</code> field nằm trên đối tượng <code>Class</code> được giữ bởi ClassLoader (GC Root), toàn bộ phần tử trong list luôn <b>reachable</b> nên Full GC không thể thu gom. Live set phình dần làm đường đáy leo lên sau mỗi chu kỳ, đồng thời pha Mark + Compact phải di chuyển ngày càng nhiều MB khiến pause dài thêm cho tới khi tràn heap (<code>OutOfMemoryError: Java heap space</code>).",
+   "preset": "leakOldGen"
+  },
+  {
+   "id": "p5",
+   "scenario": "Ở workload điển hình (90% object chết trẻ), ta so sánh chạy Copying trên Young Gen với việc chạy Mark-Compact trên toàn bộ Heap.",
+   "q": "Vì sao HotSpot chấp nhận tốn không gian trống cho Survivor (semi-space) để dùng Copying ở Young Gen thay vì Mark-Compact toàn heap?",
+   "options": [
+    "Vì Mark-Compact để lại phân mảnh nên không dùng được cho Young Gen",
+    "Vì khi ~90% chết trẻ, Copying chỉ chạm và copy ~10% live object trong vùng nhỏ nên pause ngắn hơn rất nhiều",
+    "Vì Copying chạy hoàn toàn đồng thời không cần Stop-The-World",
+    "Vì Mark-Compact không biết cách cập nhật tham chiếu trỏ tới object đã di chuyển"
+   ],
+   "answer": 1,
+   "why": "Theo <b>Weak Generational Hypothesis</b>, đa số object chết rất sớm. Copying tốn chi phí <code>O(live_young)</code> — chỉ copy ~10% đối tượng sống rồi xoá sạch vùng cũ trong nháy mắt. Ngược lại, Mark-Compact toàn heap phải duyệt toàn bộ heap và dồn + sửa con trỏ cho cả vùng dữ liệu sống lâu nên pause dài hơn gấp nhiều lần.",
+   "preset": "compactSlow"
+  },
+  {
+   "id": "p6",
+   "scenario": "Trong method chạy xong hai lệnh tạo vòng tham chiếu: <code>a.friend = b; b.friend = a;</code> rồi đặt <code>a = null; b = null;</code>. Không còn biến nào khác trỏ tới <code>A</code> hay <code>B</code>.",
+   "q": "<code>A</code> và <code>B</code> có đủ điều kiện bị GC thu gom không?",
+   "options": [
+    "Có — cả hai nằm ngoài mọi đường đi từ GC Roots nên bị thu gom cùng lúc",
+    "Không — mỗi object vẫn có reference count bằng 1 nên bị rò rỉ vĩnh viễn",
+    "Chỉ bị thu gom nếu class có override <code>finalize()</code> để cắt vòng",
+    "Phải gọi <code>System.gc()</code> ít nhất 2 lần để phá từng chiều tham chiếu"
+   ],
+   "answer": 0,
+   "why": "Java GC dùng <b>reachability tracing</b> bắt đầu từ GC Roots, <b>không</b> dùng reference counting. Cụm <code>A ⇄ B</code> bị tách khỏi mọi GC Root gọi là <b>Island of Isolation</b> — trong pha Mark, GC không bao giờ đi tới chúng nên cả cụm đều trở thành unreachable và bị thu gom. (Thử cắt cạnh <code>a</code>, <code>b</code> ở thẻ Đồ thị GC Roots phía trên để xem trực tiếp.)",
+   "preset": null
+  },
+  {
+   "id": "p7",
+   "scenario": "Heap còn trống rộng (512 MB). Ta xoá hết strong reference tới <code>obj1</code> (chỉ còn <code>SoftReference</code> vừa truy cập) và <code>obj2</code> (chỉ còn <code>WeakReference</code>), rồi xảy ra 1 chu kỳ GC thông thường.",
+   "q": "Kết quả <code>softRef.get()</code> và <code>weakRef.get()</code> thường là gì?",
+   "options": [
+    "Cả hai đều lập tức trả về <code>null</code> sau lần GC đó",
+    "Cả hai đều còn nguyên vì Heap vẫn còn trống tới 512 MB",
+    "<code>weakRef.get()</code> trả về <code>null</code> ngay; <code>softRef.get()</code> thường vẫn còn đối tượng",
+    "<code>softRef.get()</code> thành <code>null</code> trước vì Soft có độ ưu tiên thấp hơn Weak"
+   ],
+   "answer": 2,
+   "why": "<code>WeakReference</code> không giữ đối tượng sống qua chu kỳ GC kế tiếp → bị clear ngay. Ngược lại, <code>SoftReference</code> được HotSpot giữ theo chính sách LRU (<code>-XX:SoftRefLRUPolicyMSPerMB=1000</code>, tức 1 giây cho mỗi MB trống) và chỉ bắt buộc bị clear hết trước khi ném OOM. (Thử kéo áp lực bộ nhớ ở thẻ <b>4 loại Reference</b> phía trên.)",
+   "preset": null
+  },
+  {
+   "id": "p8",
+   "scenario": "Bạn triển khai một service Java 17 vào container Kubernetes giới hạn <b>1 vCPU, 1 GB RAM</b> và không truyền cờ chọn GC nào (không truyền <code>-XX:+UseG1GC</code>).",
+   "q": "JVM sẽ tự chọn GC collector nào lúc khởi động?",
+   "options": [
+    "G1 GC, vì G1 luôn là mặc định từ Java 9 trở lên trên mọi môi trường",
+    "Parallel GC, vì Parallel tối ưu tốt nhất cho 1 CPU",
+    "ZGC, vì container có RAM nhỏ cần giảm pause",
+    "Serial GC, vì container không đạt điều kiện server-class machine để tự bật G1"
+   ],
+   "answer": 3,
+   "why": "HotSpot Ergonomics chỉ chọn <b>G1 GC</b> làm mặc định trên <i>server-class machine</i> (≥ 2 CPU và ≥ ~1792 MB RAM). Trên container 1 vCPU (hoặc RAM nhỏ hơn ngưỡng đó), JVM âm thầm chọn <b>SerialGC</b> (toàn bộ GC là STW 1 luồng). Senior luôn kiểm tra <code>Using ...</code> ở dòng đầu GC log hoặc <code>jcmd &lt;pid&gt; VM.flags</code> khi chạy container nhỏ.",
+   "preset": null
+  }
+ ],
+ "incidents": [
+  {
+   "id": "i1",
+   "title": "API thanh toán khựng 1.8 s lặp lại mỗi 40 giây",
+   "alert": "P99 latency /checkout nhảy từ 45 ms lên 1.9 s theo chu kỳ mỗi ~40 giây. CPU 55%, chưa xảy ra OOM.",
+   "context": "Service Spring Boot chạy trên JDK 17, heap 4 GB (-Xms4g -Xmx4g -XX:+UseG1GC). Dữ liệu phiên nằm ngoài Redis, app không giữ cache lớn; mỗi request tạo buffer ~2 MB tồn tại khoảng 300 ms rồi giải phóng.",
+   "tools": [
+    {
+     "name": "Xem GC log (-Xlog:gc*,gc+age=trace)",
+     "minutes": 3,
+     "useful": true,
+     "output": "[38.110s][trace][gc,age ] GC(64) Desired survivor size 4194304 bytes, new threshold 1 (max 15)\n[38.110s][trace][gc,age ] GC(64) - age   1:    7912448 bytes,    7912448 total\n[38.122s][info ][gc,heap] GC(64) Eden regions: 112->0(112) Survivor regions: 8->8(8) Old regions: 1810->1848\n[38.122s][info ][gc     ] GC(64) Pause Young (Normal) (G1 Evacuation Pause) 3840M->3712M(4096M) 16.410ms\n[41.005s][info ][gc     ] GC(68) To-space exhausted\n[41.010s][info ][gc     ] GC(69) Pause Full (G1 Compaction Pause) 3980M->420M(4096M) 1842.310ms"
+    },
+    {
+     "name": "jstat -gcutil <pid> 1000",
+     "minutes": 2,
+     "useful": true,
+     "output": "  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT\n  0.00 100.00  81.20  74.50  92.10  89.40    122    1.940     2    3.610     8    0.042     5.592\n  0.00 100.00  96.40  97.20  92.10  89.40    126    2.012     2    3.610     8    0.042     5.664\n  0.00   0.00   4.10  10.30  92.10  89.40    127    2.030     3    5.452     8    0.042     7.524"
+    },
+    {
+     "name": "jcmd <pid> VM.flags",
+     "minutes": 2,
+     "useful": true,
+     "output": "1:\n-XX:CICompilerCount=4 -XX:InitialHeapSize=4294967296 -XX:MaxHeapSize=4294967296 -XX:MaxNewSize=134217728 -XX:NewSize=134217728 -XX:SurvivorRatio=14 -XX:+UseG1GC"
+    },
+    {
+     "name": "Kiểm tra slow query PostgreSQL",
+     "minutes": 4,
+     "useful": false,
+     "output": "pg_stat_statements: P99 query latency 6.2 ms, 0 lock wait, connection pool utilization 24%."
+    },
+    {
+     "name": "Đổi sang -XX:+UseZGC và restart pod ngay",
+     "minutes": 5,
+     "useful": false,
+     "destructive": true,
+     "output": "Pod khởi động lại với ZGC nhưng vẫn giữ cờ startup cũ (-XX:NewSize bị bỏ qua nhưng mất toàn bộ GC age log của sự cố).\nChưa rõ nguyên nhân gốc, giờ cao điểm xuất hiện Allocation Stall do chưa tính headroom."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Memory leak làm Old Gen đầy dần không thể thu gom",
+     "Premature Promotion: Young Gen và Survivor bị ép quá nhỏ làm Tenuring Threshold tụt về 1, đẩy object sống ngắn lên Old Gen gây Full GC",
+     "Database chậm làm giữ request trên heap lâu",
+     "Counted loop kéo dài Time-To-Safepoint"
+    ],
+    "answer": 1,
+    "why": "Hai bằng chứng vàng: (1) sau Full GC, Old Gen tụt sâu từ <code>3980M -> 420M</code> (loại trừ memory leak — các object đó đã chết từ lâu); (2) <code>gc,age</code> báo <code>new threshold 1 (max 15)</code>, <code>S1=100%</code> và <code>VM.flags</code> lộ cờ cũ ép <code>NewSize=MaxNewSize=128m</code>, <code>SurvivorRatio=14</code> khiến Survivor chỉ ~8 MB."
+   },
+   "fix": {
+    "options": [
+     "Tăng -Xmx lên 16 GB nhưng giữ nguyên cờ NewSize/SurvivorRatio",
+     "Gọi System.gc() cuối mỗi batch thanh toán để giải phóng sớm",
+     "Gỡ các cờ cứng -XX:NewSize, -XX:MaxNewSize, -XX:SurvivorRatio để G1 tự co giãn Young Gen theo -XX:MaxGCPauseMillis, rồi đo lại gc+age",
+     "Thêm trực tiếp -XX:G1NewSizePercent=50 mà không đổi gì khác"
+    ],
+    "answer": 2,
+    "why": "Tài liệu chính thức của G1 khuyến cáo <b>không</b> khoá cứng <code>-Xmn/-XX:NewSize/-XX:MaxNewSize</code> vì điều đó vô hiệu hoá khả năng tự co giãn Young Gen của G1. Ngoài ra, <code>G1NewSizePercent</code> trên JDK 17 là cờ <i>experimental</i> — truyền trực tiếp không có <code>-XX:+UnlockExperimentalVMOptions</code> sẽ làm JVM không khởi động được."
+   },
+   "debrief": "Trình tự senior: xem GC log + <code>jstat</code> thấy Old tăng rất nhanh nhưng <b>tụt sâu sau Full GC</b> → loại ngay memory leak, khoanh vùng Premature Promotion → thấy <code>new threshold 1</code> &amp; <code>S1=100%</code> → chạy <code>jcmd VM.flags</code> phát hiện cờ legacy khoá cứng Young/Survivor → gỡ cờ và kiểm chứng lại bằng <code>gc+age</code>."
+  },
+  {
+   "id": "i2",
+   "title": "Worker webhook tăng RAM đều 3 ngày rồi treo cứng vì GC",
+   "alert": "Pod order-worker chạy 68 giờ: Heap sau GC leo dần từ 35% lên 94%, GC CPU > 60%, P99 latency > 3.5 s.",
+   "context": "Service xử lý webhook trên JDK 17 (-Xmx2g, G1GC). Sprint trước dev thêm lớp WebhookDispatcher đăng ký listener vào EventBus và dùng WeakHashMap&lt;String, Payload&gt; để cache tạm với kỳ vọng GC sẽ tự xoá.",
+   "tools": [
+    {
+     "name": "Xem GC log 30 phút gần nhất",
+     "minutes": 2,
+     "useful": true,
+     "output": "[244810.120s][info][gc] GC(4112) Pause Young (Mixed) (G1 Evacuation Pause) 1990M->1895M(2048M) 142.300ms\n[244814.550s][info][gc] GC(4115) To-space exhausted\n[244816.960s][info][gc] GC(4116) Pause Full (G1 Compaction Pause) 2042M->1910M(2048M) 2410.550ms\n[244824.210s][info][gc] GC(4119) Pause Full (G1 Compaction Pause) 2044M->1928M(2048M) 2530.180ms"
+    },
+    {
+     "name": "jcmd <pid> GC.class_histogram | head -n 10",
+     "minutes": 3,
+     "useful": true,
+     "output": " num     #instances         #bytes  class name (module)\n-------------------------------------------------------\n   1:       1842100     1598420160  [B (java.base@17.0.9)\n   2:        921050       29473600  com.shop.WebhookSession\n   3:        921050       22105200  com.shop.WebhookSession$Handler\n   4:        612400       29395200  java.util.WeakHashMap$Entry (java.base@17.0.9)"
+    },
+    {
+     "name": "jcmd <pid> GC.heap_dump /tmp/heap.hprof (Path to GC Roots)",
+     "minutes": 5,
+     "useful": true,
+     "output": "Shortest Path to GC Roots (excluding weak/soft):\n1) byte[1024] <- WebhookSession <- this$0 (WebhookSession$Handler) <- Object[] <- ArrayList <- static EventBus.listeners [GC Root: Class mirror]\n2) WeakHashMap$Entry (key = String \"evt-9921\") <- value (Payload.eventKey -> strong ref back to key!) <- WeakHashMap <- static WebhookDispatcher.cache"
+    },
+    {
+     "name": "Chạy jcmd <pid> GC.run (gọi System.gc())",
+     "minutes": 2,
+     "useful": false,
+     "output": "Command executed successfully.\nGC log: Pause Full (System.gc()) 2040M->1931M(2048M) 2480.220ms — không giải phóng thêm được bao nhiêu."
+    },
+    {
+     "name": "Kill -9 & restart pod để giảm RAM",
+     "minutes": 2,
+     "useful": false,
+     "destructive": true,
+     "output": "Pod khởi động lại, heap về 28% nhưng sẽ lặp lại sự cố sau 3 ngày.\nToàn bộ trạng thái heap chứa bằng chứng GC Root đã bị xoá sạch."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Survivor space quá nhỏ gây Premature Promotion",
+     "Memory leak từ GC Root: non-static inner listener chưa unregister kéo theo outer WebhookSession qua this$0, và value trong WeakHashMap giữ strong reference ngược tới key",
+     "Metaspace bị tràn do load quá nhiều class động",
+     "G1 GC không hỗ trợ thu gom WeakHashMap"
+    ],
+    "answer": 1,
+    "why": "GC log cho thấy đáy sau Full GC leo đều (<code>1910M -> 1928M</code>) — dấu hiệu kinh điển của <b>memory leak</b>. Heap dump truy về GC Root lộ 2 lỗi: non-static inner class <code>WebhookSession$Handler</code> giữ tham chiếu ngầm <code>this$0</code> tới <code>WebhookSession</code> nằm trong <code>static EventBus.listeners</code>; đồng thời <code>Payload</code> (value của <code>WeakHashMap</code>) giữ strong reference ngược lại <code>key</code> nên key không bao giờ bị GC!"
+   },
+   "fix": {
+    "options": [
+     "Tăng -Xmx từ 2 GB lên 8 GB để chạy lâu hơn",
+     "Đổi WeakHashMap sang SoftReference để tự clear khi gần OOM",
+     "Đổi Handler sang static nested class + unregister đúng lifecycle, và thay WeakHashMap bằng bounded cache (Caffeine) có giới hạn kích thước/TTL",
+     "Thêm cờ -XX:+DisableExplicitGC"
+    ],
+    "answer": 2,
+    "why": "Phải cắt đứt chuỗi tham chiếu từ GC Root: dùng <code>static</code> nested class (không giữ <code>this$0</code>) + <code>unregister()</code> khi kết thúc phiên. Với cache production, thay <code>WeakHashMap</code>/<code>SoftReference</code> (hành vi phụ thuộc GC và dễ dính bẫy value → key) bằng <b>bounded cache</b> như Caffeine với <code>maximumSize</code> và eviction rõ ràng."
+   },
+   "debrief": "Trình tự senior: thấy baseline sau Full GC không giảm → nghi leak → tuyệt đối không restart trước khi lấy bằng chứng → chạy <code>GC.class_histogram</code> + <code>GC.heap_dump</code> truy <i>Path to GC Roots</i> → gỡ cả hai đường giữ strong ref từ static root. (Xem thêm Dominator Tree ở lab W01-L12.)"
+  },
+  {
+   "id": "i3",
+   "title": "Pause 400 ms đều đặn đúng mỗi 60 giây dù Heap mới dùng 15%",
+   "alert": "API /pricing bị khựng 380–520 ms chính xác mỗi 60 giây. Heap chỉ ~512 MB / 4 GB, allocation rate thấp (15 MB/s).",
+   "context": "Service JDK 17 chạy G1GC, có sử dụng Netty DirectByteBuffer cho I/O, bật JMX/RMI và vừa tích hợp thư viện PDF legacy (class PdfDoc có override finalize() để đóng handle native).",
+   "tools": [
+    {
+     "name": "Xem GC log (-Xlog:gc*,safepoint)",
+     "minutes": 3,
+     "useful": true,
+     "output": "[60.012s][info][gc,start ] GC(14) Pause Full (System.gc())\n[60.215s][info][gc,phases] GC(14) Phase 1: Mark live objects 195.400ms (Ref Proc: 178.200ms)\n[60.425s][info][gc       ] GC(14) Pause Full (System.gc()) 512M->290M(4096M) 412.880ms\n[120.014s][info][gc       ] GC(22) Pause Full (System.gc()) 528M->294M(4096M) 438.120ms"
+    },
+    {
+     "name": "jstack <pid> | grep -A8 Finalizer",
+     "minutes": 3,
+     "useful": true,
+     "output": "\"Finalizer\" #3 daemon prio=8 os_prio=0 cpu=18420.10ms elapsed=3600.12s tid=0x00007f2a1004a000 nid=0x14 runnable\n   java.lang.Thread.State: RUNNABLE\n\tat com.legacy.pdf.NativeBridge.closeHandle0(Native Method)\n\tat com.legacy.pdf.PdfDoc.finalize(PdfDoc.java:94)\n\tat java.lang.ref.Finalizer.invokeFinalizeMethod(java.base@17.0.9/Native Method)\n\tat java.lang.ref.Finalizer.runFinalizer(java.base@17.0.9/Finalizer.java:87)"
+    },
+    {
+     "name": "Xem CPU & Network pod",
+     "minutes": 2,
+     "useful": false,
+     "output": "CPU pod: 12% (limit 4 vCPU, throttled 0%), Network packet loss: 0%."
+    },
+    {
+     "name": "Chỉnh -XX:MaxGCPauseMillis=50",
+     "minutes": 3,
+     "useful": false,
+     "output": "Đã chỉnh MaxGCPauseMillis=50. Pause mỗi 60 giây vẫn giữ nguyên ~420 ms vì MaxGCPauseMillis không chi phối STW Full GC do System.gc()."
+    },
+    {
+     "name": "Thêm -XX:+DisableExplicitGC ngay không kiểm tra DirectBuffer",
+     "minutes": 3,
+     "useful": false,
+     "destructive": true,
+     "output": "Pause 60 giây biến mất tạm thời, nhưng 4 giờ sau Netty crash với OutOfMemoryError: Direct buffer memory (vì Bits.reserveMemory không thể gọi System.gc() để dọn DirectByteBuffer), đồng thời che giấu nguồn gọi System.gc() và nghẽn Finalizer."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Heap 4 GB quá nhỏ so với tải 15 MB/s",
+     "Humongous allocation làm G1 liên tục chạy Full GC",
+     "Có thành phần (RMI/thư viện) gọi System.gc() định kỳ gây STW Full GC, kết hợp nghẽn ở Finalizer thread do class PdfDoc override finalize()",
+     "Thiếu safepoint trong counted loop gây TTSP 400 ms"
+    ],
+    "answer": 2,
+    "why": "Nguyên nhân trong ngoặc của GC log ghi rõ <code>Pause Full (System.gc())</code> lặp đúng chu kỳ 60 s (thường do RMI DGC hoặc code thư viện gọi thủ công), và <code>Ref Proc</code> tốn tới 178 ms cùng <code>jstack</code> cho thấy thread đơn <code>Finalizer</code> đang kẹt trong <code>PdfDoc.finalize()</code>."
+   },
+   "fix": {
+    "options": [
+     "Tăng -Xmx lên 8 GB và đổi sang Parallel GC",
+     "Tìm nguồn gọi System.gc() (JFR/async-profiler), bật -XX:+ExplicitGCInvokesConcurrent (an toàn cho DirectByteBuffer hơn DisableExplicitGC), và đóng PdfDoc bằng try-with-resources / Cleaner thay vì dựa vào finalize()",
+     "Đặt -XX:MaxGCPauseMillis=10 để ép G1 rút ngắn Full GC",
+     "Gọi System.runFinalization() liên tục trong background thread"
+    ],
+    "answer": 1,
+    "why": "Trên G1, <code>-XX:+ExplicitGCInvokesConcurrent</code> chuyển <code>System.gc()</code> thành chu kỳ concurrent (không dừng STW Full GC 400 ms) mà vẫn cho phép dọn <code>DirectByteBuffer</code> khi cần — an toàn hơn nhiều so với mù quáng bật <code>-XX:+DisableExplicitGC</code>. Đồng thời phải đóng <code>PdfDoc</code> tường minh qua <code>AutoCloseable</code> / <code>try-with-resources</code> (và <code>Cleaner</code> làm lưới an toàn nếu cần), tránh <code>finalize()</code>."
+   },
+   "debrief": "Trình tự senior: nhìn ngay lý do trong ngoặc của dòng GC log (<code>(System.gc())</code>) → kiểm tra <code>Ref Proc</code> và <code>jstack</code> thấy thread <code>Finalizer</code> nghẽn → biết phân biệt rủi ro của <code>DisableExplicitGC</code> trên ứng dụng dùng NIO/Netty DirectBuffer và chọn <code>ExplicitGCInvokesConcurrent</code> kết hợp sửa tài nguyên bằng <code>try-with-resources</code>."
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "a1",
+   "title": "GC log JDK 17: Premature Promotion (-Xlog:gc*,gc+age=trace)",
+   "note": "Mẫu log thật chuẩn Unified Logging của G1 trên JDK 17 (<code>-Xlog:gc*,gc+age=trace:stdout:uptime,level,tags</code>).",
+   "lines": [
+    [
+     ["[14.210s][info][gc,start]", "Decorator chuẩn JDK 9+: thời gian uptime (14.210s), mức log (info), và tag (gc,start)."],
+     [" GC(18) ", "Số thứ tự chu kỳ GC kể từ lúc JVM khởi động."],
+     ["Pause Young (Normal) (G1 Evacuation Pause)", "Minor GC bình thường của G1: dùng thuật toán Copying (evacuation), có dừng STW."]
+    ],
+    [
+     ["[14.212s][trace][gc,age  ] GC(18) ", ""],
+     ["Desired survivor size 8388608 bytes", "Ngưỡng mục tiêu của Survivor = 50% (<code>TargetSurvivorRatio</code>) của 16 MB Survivor (~8 MB). Nếu tổng object sống vượt ngưỡng này ở tuổi k, JVM hạ threshold về k."],
+     [", ", ""],
+     ["new threshold 1 (max 15)", "CỜ ĐỎ! Tenuring Threshold hiệu dụng đã tụt từ 15 xuống 1 — object sống qua đúng 1 lần Young GC sẽ bị ép promote thẳng lên Old Gen ở chu kỳ sau!"]
+    ],
+    [
+     ["[14.212s][trace][gc,age  ] GC(18) ", ""],
+     ["- age   1:    9124352 bytes,    9124352 total", "Chỉ riêng nhóm tuổi 1 đã chiếm 9.1 MB &gt; 8.38 MB (Desired survivor size) → đây chính là nguyên nhân làm threshold tụt xuống 1."]
+    ],
+    [
+     ["[14.225s][info ][gc,heap ] GC(18) ", ""],
+     ["Eden regions: 48->0(48)  ", "48 region Eden được dọn sạch hoàn toàn sau Copying."],
+     ["Survivor regions: 8->8(8)  ", "Survivor đầy kịch 8/8 region (100%) — không còn chỗ trống để giữ object qua nhiều chu kỳ."],
+     ["Old regions: 420->438", "Old tăng vọt +18 region trong đúng 1 Minor GC → bằng chứng trực tiếp của <b>Premature Promotion</b>!"]
+    ],
+    [
+     ["[14.225s][info ][gc      ] GC(18) Pause Young (Normal) (G1 Evacuation Pause) ", ""],
+     ["952M->892M(2048M)", "Tổng Heap trước GC (952M) → sau GC (892M) trên tổng 2048M. Lưu ý đây là tổng heap (Young + Old), không phải chỉ riêng Eden."],
+     [" 15.120ms", "Thời gian dừng STW của Minor GC này: 15.12 ms."]
+    ],
+    [
+     ["[42.810s][info ][gc      ] GC(51) ", ""],
+     ["To-space exhausted", "Cảnh báo nghiêm trọng: G1 hết region trống để copy object sống trong lúc Evacuation, sắp rơi vào STW Full GC."]
+    ],
+    [
+     ["[43.105s][info ][gc      ] GC(52) ", ""],
+     ["Pause Full (G1 Compaction Pause)", "STW Full GC (Mark-Compact toàn heap) của G1 trên JDK 17. Chú ý tên chuẩn là <code>G1 Compaction Pause</code>, không phải <code>Allocation Failure</code> như Serial/Parallel."],
+     [" ", ""],
+     ["2040M->510M(2048M)", "Heap tụt cực sâu từ 2040M về 510M! Chi tiết này chứng minh đây là <b>Premature Promotion</b> (rác chết bị đẩy sớm lên Old), <b>không phải memory leak</b>."],
+     [" 1680.440ms", "Pause kéo dài 1.68 giây làm treo mọi request!"]
+    ]
+   ]
+  },
+  {
+   "id": "a2",
+   "title": "Bytecode javap -c: Bên trong lệnh new Person(\"An\", 25)",
+   "note": "Biên dịch bằng <code>javac</code> và xem bằng <code>javap -c</code> (JDK 17). Cho thấy <code>new</code> và constructor <code>&lt;init&gt;</code> là hai bước tách rời.",
+   "lines": [
+    [
+     ["  public static void main(java.lang.String[]);", "Phương thức mẫu khởi tạo đối tượng Person."],
+     ["", ""]
+    ],
+    [
+     ["       0: ", ""],
+     ["new           #7                  // class Person", "Bước 1–4: kiểm tra class đã load, cấp phát bộ nhớ trên Heap (TLAB), zero-init toàn bộ fields (<code>name=null, age=0</code>), gắn Object Header (Mark Word <code>age=0</code> + Klass pointer). Chưa chạy constructor!"]
+    ],
+    [
+     ["       3: ", ""],
+     ["dup", "Nhân đôi tham chiếu object mới trên Operand Stack: 1 bản sẽ bị <code>invokespecial &lt;init&gt;</code> tiêu thụ làm <code>this</code>, bản còn lại dùng để lưu vào biến cục bộ <code>p</code> ở lệnh <code>astore_1</code>."]
+    ],
+    [
+     ["       4: ", ""],
+     ["ldc           #9                  // String An", "Nạp tham chiếu chuỗi literal <code>\"An\"</code> từ Constant Pool lên Operand Stack làm tham số 1 cho constructor."]
+    ],
+    [
+     ["       6: ", ""],
+     ["bipush        25", "Đẩy hằng số nguyên <code>25</code> lên Operand Stack làm tham số 2 cho constructor."]
+    ],
+    [
+     ["       8: ", ""],
+     ["invokespecial #11                 // Method Person.\"<init>\":(Ljava/lang/String;I)V", "Bước 5: chạy mã constructor <code>&lt;init&gt;</code> để gán giá trị thực cho fields. Nếu để lọt <code>this</code> ra thread khác trước khi lệnh này xong (hoặc không safe publication), thread kia có thể thấy object nửa vời (<code>name=null, age=0</code>)."]
+    ],
+    [
+     ["      11: ", ""],
+     ["astore_1", "Ghi tham chiếu hoàn chỉnh vào slot 1 của Local Variable Array (biến cục bộ <code>p</code> — trở thành GC Root trên Stack Frame)."]
+    ]
+   ]
+  },
+  {
+   "id": "a3",
+   "title": "GC log ZGC trên JDK 17 (-Xlog:gc*): Pause < 1 ms vs Allocation Stall",
+   "note": "Mẫu log ZGC đơn thế hệ trên JDK 17 (<code>-XX:+UseZGC -Xlog:gc*</code>). Từ JDK 21 có thêm Generational ZGC (<code>-XX:+ZGenerational</code>).",
+   "lines": [
+    [
+     ["[0.012s][info][gc] ", ""],
+     ["Using The Z Garbage Collector", "Dòng đầu xác nhận ZGC đang chạy (production từ JDK 15, JEP 377)."]
+    ],
+    [
+     ["[4.101s][info][gc,phases] GC(3) ", ""],
+     ["Pause Mark Start 0.021ms", "STW đồng bộ bắt đầu pha Mark: chỉ 21 micro giây! Từ JDK 16 (JEP 376), quét thread stacks đã chạy concurrent nên pause không tăng theo số thread."]
+    ],
+    [
+     ["[4.512s][info][gc,phases] GC(3) ", ""],
+     ["Pause Mark End 0.034ms", "STW kết thúc pha Mark (34 µs). Toàn bộ việc duyệt đồ thị object giữa 4.101s và 4.512s (~411 ms) chạy <b>concurrent</b> song song với app."]
+    ],
+    [
+     ["[4.513s][info][gc,phases] GC(3) ", ""],
+     ["Pause Relocate Start 0.018ms", "STW bắt đầu pha Relocate (18 µs). Khi object đang di chuyển concurrent, <b>Load Barrier</b> kiểm tra Colored Pointer (<code>Marked0/Marked1/Remapped</code>) và tự sửa tham chiếu."]
+    ],
+    [
+     ["[4.700s][info][gc] GC(3) ", ""],
+     ["Garbage Collection (Allocation Rate) 3120M(76%)->1210M(30%)", "Tóm tắt chu kỳ ZGC kích hoạt do Allocation Rate: dọn từ 3120 MB xuống 1210 MB. Tổng thời gian STW cộng lại chưa tới 0.1 ms."]
+    ],
+    [
+     ["[6.250s][info][gc] ", ""],
+     ["Allocation Stall (http-nio-8080-exec-7) 84.210ms", "CỜ ĐỎ CỦA ZGC! Dù GC pause &lt; 0.1 ms, nếu app cấp phát nhanh hơn tốc độ dọn concurrent (heap headroom &lt; 2–3× live set), thread ứng dụng bị chặn chờ bộ nhớ tới 84.2 ms!"]
+    ]
+   ]
+  }
+ ],
+ "challenges": [
+  {
+   "id": "c1",
+   "goal": "Chữa Premature Promotion: ở chế độ Copying (Generational) với Allocation Rate ≥ 80 MB/s và Tỷ lệ chết trẻ ≤ 85%, hãy chỉnh Survivor và MaxTenuringThreshold sao cho sau ≥ 15 giây chạy: Tenuring Threshold hiệu dụng ≥ 4, Promotion Rate < 5 MB/s và 0 lần Full GC.",
+   "hint": "Bắt đầu từ kịch bản \"Premature Promotion\" rồi tăng Survivor (S0/S1) lên để nhóm object sống 1–2 giây không làm tràn ngưỡng 50% của Survivor (TargetSurvivorRatio), và đảm bảo MaxTenuringThreshold đủ lớn.",
+   "check": "checkNoPrematurePromo",
+   "why": "Khi Survivor đủ rộng, tổng MB nhóm tuổi 1–3 nhỏ hơn 50% kích thước Survivor → Tenuring Threshold giữ cao → các object sống trung bình 1–2 giây kịp chết ngay trong Survivor thay vì bị đẩy sớm sang Old Gen."
+  },
+  {
+   "id": "c2",
+   "goal": "Khắc phục phân mảnh mảng lớn: với Mảng lớn định kỳ ≥ 8 MB và Allocation Rate ≥ 60 MB/s (Tỷ lệ chết trẻ ≤ 85%), hãy chuyển sang thuật toán phù hợp để chạy liên tục ≥ 12 giây mà 0 lần lỗi phân mảnh và 0 lần Full GC.",
+   "hint": "Thử chạy kịch bản \"Mark-Sweep phân mảnh\" để thấy lỗi phân mảnh tăng dù bộ nhớ trống còn nhiều, rồi chuyển sang Copying (Generational) hoặc Mark-Compact và chỉnh thông số cho ổn định.",
+   "check": "checkFragAndFix",
+   "why": "Mark-Sweep để lại các khoảng trống rời rạc nên không cấp phát nổi mảng liên tục 8–10 MB dù tổng bộ nhớ trống đủ. Thuật toán có dồn/copy (Copying ở Young Gen hoặc Mark-Compact) gom object sống sát nhau, cho phép bump-pointer và triệt tiêu lỗi phân mảnh."
+  },
+  {
+   "id": "c3",
+   "goal": "Giữ ngân sách pause thấp ở tải cao: ở chế độ Copying (Generational) với Allocation Rate ≥ 100 MB/s và Leak = 0 MB/s, đạt ≥ 10 lần Young GC trong ≥ 15 giây với P99 GC Pause < 20 ms và 0 lần Full GC.",
+   "hint": "Pause của Copying GC tỉ lệ với lượng object sống phải copy mỗi lần Young GC. Hãy giảm lượng object sống trung hạn (tăng Tỷ lệ chết trẻ — tương ứng tối ưu code giảm giữ object thừa) và giữ Survivor đủ rộng để tránh Full GC.",
+   "check": "checkPauseBudget",
+   "why": "Dù cấp phát 100+ MB/s, nếu phần lớn object chết trẻ (Weak Generational Hypothesis) và Survivor đủ lớn để không tràn lên Old Gen, mỗi Minor GC chỉ phải copy vài MB sống nên P99 GC pause luôn thấp hơn 20 ms và không bao giờ dính Full GC."
+  }
+ ],
+ "interview": [
+  {
+   "ids": ["F03-Q1"],
+   "q": "JVM thực hiện mấy bước khi gặp toán tử new? Bytecode bên trong hoạt động thế nào?",
+   "points": [
+    "5 bước: (1) Kiểm tra class đã load chưa → (2) Cấp phát bộ nhớ trên Heap (nhanh qua TLAB bump pointer) → (3) Zero initialization toàn bộ fields → (4) Gắn Object Header (Mark Word có GC age = 0, Klass pointer) → (5) Gọi constructor <code>&lt;init&gt;</code>.",
+    "Trong bytecode (<code>javap -c</code>): lệnh <code>new</code> chỉ cấp phát, theo sau là <code>dup</code> và <code>invokespecial &lt;init&gt;</code> để chạy constructor.",
+    "Vì bước cấp phát và constructor tách rời, nếu để lọt tham chiếu <code>this</code> sang thread khác trước khi <code>&lt;init&gt;</code> xong (unsafe publication), thread kia có thể đọc thấy object nửa vời."
+   ],
+   "lab": "doc",
+   "preset": null
+  },
+  {
+   "ids": ["F03-Q2"],
+   "q": "GC Root là gì? Liệt kê các loại GC Root chính trong JVM.",
+   "points": [
+    "GC Root là các điểm khởi đầu chắc chắn còn sống để GC trace đồ thị reachability; bất kỳ object nào có chuỗi tham chiếu từ ít nhất một GC Root đều không bị thu gom.",
+    "4 nhóm chính: (1) Biến cục bộ &amp; tham số trong Stack Frame đang chạy, (2) Active Threads, (3) Static fields (lưu trong đối tượng <code>java.lang.Class</code> mirror trên <b>Heap</b> — không phải Metaspace — được giữ sống bởi ClassLoader), (4) JNI references (và thêm monitor đang lock / system classloader).",
+    "Static collection là nguồn memory leak phổ biến nhất vì sống trọn vòng đời class."
+   ],
+   "lab": "hoc",
+   "preset": null
+  },
+  {
+   "ids": ["F03-Q3"],
+   "q": "Khi nào một object đủ điều kiện bị GC thu gom (eligible for GC)? Vòng tham chiếu có ngăn GC không?",
+   "points": [
+    "Object eligible for GC khi không còn bất kỳ chuỗi strong reference nào nối từ GC Roots tới nó.",
+    "<b>Island of Isolation</b> (ví dụ <code>A ⇄ B</code> nhưng không ai ngoài trỏ tới) vẫn bị thu gom bình thường vì Java dùng reachability tracing, không dùng reference counting.",
+    "\"Eligible\" không có nghĩa bị xoá ngay lập tức: bộ nhớ chỉ được giải phóng khi GC thực sự chạy."
+   ],
+   "lab": "hoc",
+   "preset": null
+  },
+  {
+   "ids": ["F03-Q4", "S02-Q7"],
+   "q": "So sánh Strong, Soft, Weak và Phantom Reference? Dùng SoftReference làm cache trong production có ổn không?",
+   "points": [
+    "<b>Strong</b> (mặc định): không bao giờ bị GC khi còn reachable. <b>Weak</b>: bị clear ngay chu kỳ GC kế tiếp (dùng trong <code>WeakHashMap</code> cho <i>key</i>, lưu ý bẫy value trỏ ngược về key).",
+    "<b>Soft</b>: Javadoc đảm bảo clear trước khi ném OOM, nhưng HotSpot còn clear sớm hơn theo LRU (<code>-XX:SoftRefLRUPolicyMSPerMB=1000</code>, giữ 1 s mỗi MB trống).",
+    "<b>Phantom</b>: <code>get()</code> luôn trả <code>null</code>, bắt buộc đi kèm <code>ReferenceQueue</code> để nhận thông báo post-mortem (từ JDK 9 tự clear khi enqueue, là nền tảng của <code>Cleaner</code>).",
+    "Trong production <b>không nên</b> dựa vào <code>SoftReference</code> làm cache chính vì hành vi dọn khó dự đoán theo GC; hãy dùng bounded cache (Caffeine/Guava) có <code>maximumSize</code> và TTL rõ ràng."
+   ],
+   "lab": "hoc",
+   "preset": null
+  },
+  {
+   "ids": ["F03-Q5"],
+   "q": "Memory leak xảy ra thế nào dù Java đã có Garbage Collector? Nêu các pattern phổ biến.",
+   "points": [
+    "Memory leak trong Java xảy ra khi object không còn cần về mặt nghiệp vụ nhưng vẫn còn chuỗi tham chiếu mạnh từ một GC Root (GC không có quyền thu gom).",
+    "4 pattern hay gặp: (1) <code>static</code> collection thêm mãi không xoá/không giới hạn, (2) đăng ký listener/callback mà quên unregister, (3) non-static inner class giữ tham chiếu ngầm <code>this$0</code> tới outer class nặng, (4) <code>ThreadLocal</code> trong thread pool không gọi <code>remove()</code> trong <code>finally</code>.",
+    "Dấu hiệu nhận biết: đường đáy Old Gen sau mỗi Full GC tăng đều (răng cưa đi lên) và Full GC ngày càng chậm."
+   ],
+   "lab": "hoc",
+   "preset": "leakOldGen"
+  },
+  {
+   "ids": ["F03-Q6"],
+   "q": "Tại sao finalize() bị deprecate? Ở Java 18+ nó đã bị xoá chưa và nên thay bằng gì?",
+   "points": [
+    "<code>finalize()</code> bị deprecate từ Java 9 và <b>deprecate for removal ở Java 18 (JEP 421)</b> — lưu ý nó <i>chưa bị xoá hẳn</i> ở JDK 18–24 (nhưng có cờ <code>--finalization=disabled</code> để test tắt).",
+    "Nhược điểm nghiêm trọng: không đảm bảo thời điểm hay có chạy hay không, cần ít nhất 2 chu kỳ GC, thread đơn <code>Finalizer</code> dễ thành nút thắt cổ chai, và cho phép <i>object resurrection</i> gây leak.",
+    "Thay thế chuẩn: <code>AutoCloseable</code> + <code>try-with-resources</code> cho dọn tài nguyên xác định; chỉ dùng <code>java.lang.ref.Cleaner</code> (Java 9+, dựa trên PhantomReference) làm lưới an toàn cho tài nguyên native (action không được capture <code>this</code>)."
+   ],
+   "lab": "dieutra",
+   "preset": null
+  },
+  {
+   "ids": ["F03-Q7"],
+   "q": "System.gc() có chắc chắn chạy GC không? Vì sao không nên gọi trong production và cần cẩn thận gì với -XX:+DisableExplicitGC?",
+   "points": [
+    "<code>System.gc()</code> chỉ là lời gợi ý; mặc định trên HotSpot nó thường kích hoạt một <b>STW Full GC</b> tốn hàng trăm ms đến hàng giây.",
+    "Không nên gọi trong mã production. Nếu cần vô hiệu hoá tác động STW từ thư viện/RMI, trên G1 ưu tiên <code>-XX:+ExplicitGCInvokesConcurrent</code> (chuyển thành chu kỳ concurrent) thay vì bật mù quáng <code>-XX:+DisableExplicitGC</code>.",
+    "Lý do: NIO/Netty <code>DirectByteBuffer</code> dựa vào <code>System.gc()</code> khi đầy off-heap, nên tắt hẳn bằng <code>DisableExplicitGC</code> có thể dẫn tới <code>OutOfMemoryError: Direct buffer memory</code>."
+   ],
+   "lab": "dieutra",
+   "preset": null
+  },
+  {
+   "ids": ["S02-Q1"],
+   "q": "So sánh G1 GC và ZGC trên Java 17 (và lưu ý gì ở Java 21+)?",
+   "points": [
+    "<b>G1</b> (mặc định trên server-class): chia heap thành region, Young &amp; Mixed evacuation vẫn là STW (mục tiêu mặc định <code>MaxGCPauseMillis=200</code> ms), throughput tốt, phù hợp đa số dịch vụ backend.",
+    "<b>ZGC</b> (production từ JDK 15, JEP 377): dùng Colored Pointers (<code>Marked0/Marked1/Remapped/Finalizable</code>) + Load Barriers, pause STW &lt; 1 ms (quét stack concurrent từ JDK 16, JEP 376) không phụ thuộc heap size.",
+    "Trade-off của ZGC: tốn CPU hơn (~5–15%) và cần headroom heap 2–3× live set để tránh <b>Allocation Stall</b>.",
+    "Khác biệt phiên bản: ZGC trên JDK 17 là đơn thế hệ; <b>Generational ZGC</b> có từ JDK 21 (<code>-XX:+ZGenerational</code>, JEP 439), mặc định JDK 23 (JEP 474), bỏ bản cũ ở JDK 24 (JEP 490)."
+   ],
+   "lab": "doc",
+   "preset": null
+  },
+  {
+   "ids": ["S02-Q2"],
+   "q": "Khi nào chọn Serial, Parallel, G1, ZGC hay Shenandoah? Container nhỏ có bẫy gì?",
+   "points": [
+    "<b>Serial</b>: heap rất nhỏ (&lt; 100 MB), CLI, hoặc container 1 CPU. Chú ý bẫy ergonomics: container &lt; 2 CPU hoặc &lt; ~1792 MB RAM sẽ <b>tự chọn SerialGC</b> nếu không truyền cờ!",
+    "<b>Parallel</b>: batch job / xử lý offline ưu tiên throughput tối đa, chấp nhận pause STW dài.",
+    "<b>G1</b>: điểm khởi đầu mặc định cho ~80% API/microservice (cân bằng throughput &amp; latency 10–200 ms).",
+    "<b>ZGC / Shenandoah</b>: hệ thống yêu cầu P99 latency khắt khe (&lt; 1–10 ms) như trading, real-time, hoặc heap rất lớn. Shenandoah chỉ có trong bản OpenJDK (Red Hat, Temurin…), không có ở Oracle JDK."
+   ],
+   "lab": "hoc",
+   "preset": null
+  },
+  {
+   "ids": ["S02-Q3"],
+   "q": "STW (Stop-The-World) là gì? Các collector khác nhau chịu STW ở giai đoạn nào?",
+   "points": [
+    "STW là lúc mọi application thread dừng tại safepoint để GC thao tác an toàn trên heap mà không bị app làm thay đổi đồ thị tham chiếu.",
+    "<b>Serial &amp; Parallel</b>: toàn bộ quá trình thu gom (cả Young và Old) là STW.",
+    "<b>G1</b>: Evacuation (copying ở Young/Mixed), Initial Mark (gộp vào Young GC), Remark và Full GC fallback là STW; chỉ pha Concurrent Mark chạy đồng thời.",
+    "<b>ZGC &amp; Shenandoah</b>: gần như toàn bộ Mark và Relocate chạy concurrent; chỉ có các điểm đồng bộ cực ngắn (&lt; 1 ms)."
+   ],
+   "lab": "hoc",
+   "preset": "compactSlow"
+  },
+  {
+   "ids": ["S02-Q4"],
+   "q": "G1 Full GC xảy ra khi nào? Có phải lỗi code không và cách xử lý ra sao?",
+   "points": [
+    "G1 rơi vào STW Full GC (<code>Pause Full (G1 Compaction Pause)</code>) khi evacuation hết vùng trống (<code>To-space exhausted</code>), concurrent marking không kịp hoàn tất trước khi heap đầy, allocation rate/humongous quá lớn, memory leak, hoặc do gọi <code>System.gc()</code>.",
+    "Không phải exception nhưng là <b>cảnh báo đỏ</b> trên production vì pause có thể lên tới hàng giây.",
+    "Cách xử lý: đọc GC log phân biệt leak (đáy tăng) vs Premature Promotion (đáy giảm sâu + threshold tụt về 1) vs Humongous; tối ưu code giảm allocation, gỡ cờ khoá Young Gen, điều chỉnh heap/IHOP (nhớ Adaptive IHOP bật sẵn) hoặc <code>ExplicitGCInvokesConcurrent</code>."
+   ],
+   "lab": "hoc",
+   "preset": "prematurePromo"
+  },
+  {
+   "ids": ["S02-Q5"],
+   "q": "Safepoint là gì? Vì sao counted loop có thể kéo dài Time-To-Safepoint (TTSP) và JVM xử lý từ bản nào?",
+   "points": [
+    "Safepoint là điểm trong mã thực thi mà JVM biết chính xác vị trí mọi reference (OopMap) để dừng thread an toàn (thường ở method return, loop back-edge, exception).",
+    "Nếu một thread mắc kẹt trong vòng lặp dài không có safepoint poll (ví dụ counted loop cổ điển hoặc <code>System.arraycopy</code> mảng cực lớn), mọi thread khác đã dừng vẫn phải chờ nó → kéo dài <b>TTSP</b>.",
+    "Lưu ý hay sai: thread đang chạy JNI (<code>_thread_in_native</code>) đã được coi là <i>safe</i>, safepoint không phải chờ nó (chỉ chặn lúc quay về Java). Ngoài ra, C2 <b>Loop Strip Mining</b> (chèn poll ở vòng ngoài mỗi ~1000 lượt) đã có từ <b>JDK 10</b> (<code>JDK-8186027</code>), không phải tới JDK 17 mới có. (Xem thêm mô phỏng safepoint bias ở lab W01-L13.)"
+   ],
+   "lab": "ghichu",
+   "preset": null
+  },
+  {
+   "ids": ["S02-Q6"],
+   "q": "Remembered Set (RSet) và Write Barrier trong G1 là gì? Tại sao Young GC cần chúng?",
+   "points": [
+    "Young GC chỉ muốn thu gom các Young regions mà không quét toàn bộ Old Gen, nhưng một object ở Old có thể trỏ tới object ở Young — nếu bỏ sót sẽ xoá nhầm live object.",
+    "<b>Remembered Set (RSet)</b> của mỗi region ghi lại những thẻ (card 512 byte) thuộc region khác đang có tham chiếu trỏ vào nó, giúp Young GC chỉ quét RSet thay vì toàn bộ Old Gen.",
+    "<b>Write Barrier</b> được JVM chèn vào mỗi lệnh ghi tham chiếu: <i>Post-write barrier</i> đánh dấu Card Table và đẩy vào dirty card queue để cập nhật RSet; <i>Pre-write barrier (SATB)</i> lưu tham chiếu cũ bị ghi đè trong pha Concurrent Mark. Trade-off: RSet chiếm thêm bộ nhớ native (~1–20% heap tuỳ mức liên kết chéo)."
+   ],
+   "lab": "hoc",
+   "preset": null
+  }
+ ],
+ "corrections": [
+  {
+   "where": "F03 §5.5 & S02 §2.4",
+   "claim": "Bài viết ghi <code>finalize()</code> bị xoá (removed) từ Java 18+.",
+   "fix": "JEP 421 (JDK 18) chỉ <b>deprecate for removal</b> (<code>@Deprecated(since=\"9\", forRemoval=true)</code>) và bổ sung cờ <code>--finalization=disabled</code> để thử nghiệm; <code>Object.finalize()</code> chưa bị xoá ở JDK 18–24.",
+   "source": "https://openjdk.org/jeps/421"
+  },
+  {
+   "where": "F03 §4.2",
+   "claim": "Bài viết ghi static fields nằm trong Metaspace.",
+   "fix": "Từ HotSpot JDK 7/8+ (JEP 122), giá trị <b>static fields</b> được lưu trong đối tượng <code>java.lang.Class</code> (mirror) trên <b>Java Heap</b>; Metaspace chỉ chứa class metadata (<code>InstanceKlass</code>).",
+   "source": "https://openjdk.org/jeps/122"
+  },
+  {
+   "where": "F03 §5.1 & S02 §2.3",
+   "claim": "Bài viết ghi <code>SoftReference</code> chỉ bị GC thu gom khi sắp OOM.",
+   "fix": "Javadoc đảm bảo clear <i>chậm nhất</i> trước khi ném OOM, nhưng HotSpot thực tế thu gom sớm hơn theo chính sách LRU <code>-XX:SoftRefLRUPolicyMSPerMB=1000</code> (giữ 1000 ms cho mỗi MB heap trống).",
+   "source": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/ref/SoftReference.html"
+  },
+  {
+   "where": "S02 §2.5",
+   "claim": "Bài viết liệt kê JNI call là điểm đặt safepoint và nói từ Java 17+ JVM mới thêm safepoint poll cho counted loop.",
+   "fix": "Thread đang chạy native (<code>_thread_in_native</code>) đã được coi là <i>safe</i> nên safepoint không chờ nó (chỉ chặn khi quay lại Java). C2 <b>Loop Strip Mining</b> đã có từ <b>JDK 10</b> (<code>JDK-8186027</code>), không phải JDK 17.",
+   "source": "https://bugs.openjdk.org/browse/JDK-8186027"
+  },
+  {
+   "where": "S02 §2.4 & §3.1",
+   "claim": "Bài viết ghi G1 STW cho marking, Initial Mark STW &lt; 1 ms, và IHOP cố định ở 45%.",
+   "fix": "Trong G1, Concurrent Mark chạy đồng thời còn <b>evacuation (copying)</b> mới là STW. Initial Mark được gộp vào Young GC (<code>Pause Young (Concurrent Start)</code>) nên dài bằng 1 Young GC (~5–30 ms). Từ JDK 9 bật <code>G1UseAdaptiveIHOP</code>, 45% chỉ là giá trị khởi đầu.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/garbage-first-g1-garbage-collector1.html"
+  },
+  {
+   "where": "S02 §3.2",
+   "claim": "Ví dụ lệnh G1 dùng trực tiếp <code>-XX:G1NewSizePercent=30</code> và <code>-XX:G1MaxNewSizePercent=60</code>.",
+   "fix": "Trong HotSpot JDK 17 (<code>g1_globals.hpp</code>), cả hai cờ này là <b>experimental</b>; phải truyền <code>-XX:+UnlockExperimentalVMOptions</code> trước đó nếu không JVM sẽ báo lỗi và không khởi động.",
+   "source": "https://github.com/openjdk/jdk17u/blob/master/src/hotspot/share/gc/g1/g1_globals.hpp"
+  },
+  {
+   "where": "S02 §3.4 (ZGC)",
+   "claim": "Sơ đồ ZGC ghi bit màu <code>0 | Fin | R0 | R1</code>, nói STW quét root, và liệt kê <code>-XX:+ZGenerational</code> chung không tách phiên bản.",
+   "fix": "4 bit màu của ZGC JDK 17 là <code>Finalizable</code>, <code>Remapped</code>, <code>Marked1</code>, <code>Marked0</code>. Từ JDK 16 (JEP 376) quét thread-stack roots đã chạy concurrent. <code>-XX:+ZGenerational</code> chỉ có từ <b>JDK 21</b> (JEP 439; mặc định JDK 23 JEP 474; bỏ bản không generation ở JDK 24 JEP 490) và không tồn tại ở JDK 17.",
+   "source": "https://openjdk.org/jeps/439"
+  },
+  {
+   "where": "S02 §3.3 (Shenandoah)",
+   "claim": "Bài viết nói Shenandoah dùng Brooks Pointers tốn thêm +1 word mỗi object.",
+   "fix": "Từ <b>JDK 13</b> (<code>JDK-8224584</code>), Shenandoah chuyển sang <b>Load Reference Barriers (LRB)</b> và lưu forwarding pointer ngay trong Mark Word có sẵn, không tốn thêm word nào. Shenandoah có trong OpenJDK (Red Hat, Temurin…), không có trong Oracle JDK.",
+   "source": "https://bugs.openjdk.org/browse/JDK-8224584"
+  },
+  {
+   "where": "S02 §3.4 (Chọn GC)",
+   "claim": "Flowchart chỉ nhắc Serial khi Heap &lt; 100 MB và nói G1 là mặc định từ Java 9+.",
+   "fix": "G1 chỉ là mặc định trên <i>server-class machine</i> (≥ 2 CPU và ≥ ~1792 MB RAM). Trong container 1 vCPU (dù heap lớn hơn 100 MB), JVM tự chọn <b>SerialGC</b>.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/ergonomics.html"
+  },
+  {
+   "where": "S02 §4 Example 2",
+   "claim": "Mẫu log G1 Full GC ghi <code>Pause Full (Allocation Failure)</code> và có dòng <code>Eden regions: 12->0(12)</code> nhưng tổng <code>48M->8M(128M)</code>.",
+   "fix": "G1 Full GC trên JDK 17 ghi <code>(G1 Compaction Pause)</code> (còn <code>(Allocation Failure)</code> là mẫu Serial/Parallel). Ngoài ra, với heap 128 MB (region 1 MB), 12 Eden regions chỉ bằng 12 MB chứ không thể tạo ra 48 MB.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/garbage-first-g1-garbage-collector1.html"
+  }
+ ]
+}
+</script>
+
+<!-- ================= KHUNG JS CHUNG — KHÔNG SỬA ================= -->
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fail=msg=>{document.body.insertAdjacentHTML('afterbegin',`<div class="labErr">${esc(msg)}</div>`);console.error(msg)};
+let data;
+try{data=JSON.parse($('#lab-data').textContent)}catch(e){fail('Lỗi JSON trong #lab-data: '+e.message);throw e}
+for(const k of ['predict','incidents','artifacts','challenges','interview','corrections','sources','refs','related'])data[k]=data[k]||[];
+
+/* ---------- tiện ích ---------- */
+const colorCache={};
+function color(name){if(colorCache[name])return colorCache[name];const p=document.createElement('i');p.style.display='none';p.style.color=`var(--${name})`;document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return colorCache[name]=c}
+const themeFns=[];
+const onTheme=fn=>themeFns.push(fn);
+const fireTheme=()=>{for(const k in colorCache)delete colorCache[k];themeFns.forEach(f=>f())};
+new MutationObserver(fireTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',fireTheme);
+function rng(seed=42){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function fit(cv){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1,w=Math.round(W*d),h=Math.round(H*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W,H}}
+function onResize(el,fn){const ro=new ResizeObserver(()=>fn());ro.observe(el);return ro}
+function fmt(v,d=0){if(!isFinite(v))return '—';return Number(v).toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:d})}
+function fmtMs(ms){if(!isFinite(ms))return '—';if(ms>=1000)return (ms/1000).toFixed(2)+' s';if(ms>=10)return Math.round(ms)+' ms';if(ms>=0.1)return ms.toFixed(1)+' ms';return Math.round(ms*1000)+' µs'}
+function quantile(arr,q){if(!arr.length)return NaN;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.ceil(q*s.length)-1))]}
+const simVisible=()=>$('#v-hoc').classList.contains('on');
+function loop({step,draw,dt=0.02,speed=1}){
+ let run=true,acc=0,last=0,sp=speed;
+ function frame(ts){const real=last?Math.min(0.1,(ts-last)/1000):0;last=ts;
+  if(run&&simVisible()){acc+=real*sp;let n=0;while(acc>=dt&&n<2000){step(dt);acc-=dt;n++}if(n>=2000)acc=0}
+  if(draw&&simVisible())draw();requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ return{get running(){return run},play(){run=true},pause(){run=false},toggle(){run=!run;return run},get speed(){return sp},set speed(v){sp=v}};
+}
+function range(box,{id,label,min,max,step=1,value,fmt:f=v=>v,hint='',onInput}){
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML=`<label for="${esc(id)}"><span>${esc(label)}</span><output id="${esc(id)}-o"></output></label><input type="range" id="${esc(id)}" min="${min}" max="${max}" step="${step}">${hint?`<p class="hint">${esc(hint)}</p>`:''}`;
+ box.appendChild(row);const inp=row.querySelector('input'),out=row.querySelector('output');
+ const set=v=>{inp.value=v;out.textContent=f(+inp.value)};set(value);
+ inp.addEventListener('input',()=>{out.textContent=f(+inp.value);onInput&&onInput(+inp.value)});
+ return{set,get:()=>+inp.value,el:inp};
+}
+function seg(box,options,value,onPick){
+ box.innerHTML=options.map(([v,l])=>`<button type="button" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+ const set=v=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.v===String(v))};set(value);
+ box.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;set(b.dataset.v);onPick(b.dataset.v)});return{set};
+}
+function tiles(box,items){box.innerHTML=items.map(([l,v,bad])=>`<div class="tile${bad?' bad':''}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}
+
+/* ---------- tiến độ (localStorage, có thể không có) ---------- */
+const KEY='lab-progress:'+data.id;
+let prog={};try{prog=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+for(const k of ['predict','incident','challenge','interview'])prog[k]=prog[k]||{};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}renderProgress()}
+function renderProgress(){
+ const n=o=>Object.keys(o).length;const parts=[];
+ if(data.predict.length)parts.push(`Dự đoán <b>${Object.values(prog.predict).filter(p=>p.ran).length}/${data.predict.length}</b>`);
+ if(data.incidents.length)parts.push(`Ca trực <b>${n(prog.incident)}/${data.incidents.length}</b>`);
+ if(data.challenges.length)parts.push(`Thử thách <b>${n(prog.challenge)}/${data.challenges.length}</b>`);
+ if(data.interview.length)parts.push(`Phỏng vấn sẵn sàng <b>${Object.values(prog.interview).filter(v=>v===3).length}/${data.interview.length}</b>`);
+ $('#labProgress').innerHTML=parts.join(' · ');
+}
+
+let api={MODEL:{},PRESETS:{},CHECKS:{},applyPreset:()=>{}};
+const VIEWS=['hoc','dieutra','doc','thuthach','phongvan','ghichu'];
+function route(){
+ const h=location.hash.slice(1);const v=VIEWS.includes(h)&&!$('#v-'+h).hidden?h:'hoc';
+ for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);
+ for(const a of $$('nav.tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
+}
+function go(view){if(location.hash==='#'+view)route();else location.hash=view;window.scrollTo(0,0)}
+function runPreset(name){if(!name)return;if(!api.PRESETS[name]){fail(`Preset "${name}" không có trong PRESETS`);return}api.applyPreset(name);go('hoc');setTimeout(()=>$('#stage')?.scrollIntoView({block:'start'}),30)}
+
+/* ---------- header ---------- */
+function renderHeader(){
+ $('#labTitle').textContent=data.title;$('#labGoal').innerHTML=data.goal||'';
+ const tier={full:'Lab đầy đủ',medium:'Lab vừa',light:'Lab nhẹ'}[data.tier]||data.tier;
+ $('#labChips').innerHTML=`<span class="chipx">${esc(tier)}</span>`+data.sources.map(s=>`<span class="chipx" title="${esc(s.path)}">${esc(s.code)}</span>`).join('')+data.related.filter(r=>/^(02|04|13)-/.test(r.href)).map(r=>`<a class="chipx" href="${esc(r.href)}">→ ${esc(r.title)}</a>`).join('');
+ const hide=(view,empty)=>{$('#v-'+view).hidden=empty;const a=$(`nav.tabs a[href="#${view}"]`);if(a)a.hidden=empty};
+ hide('dieutra',!data.incidents.length);hide('doc',!data.artifacts.length);hide('thuthach',!data.challenges.length);hide('phongvan',!data.interview.length);
+}
+
+/* ---------- dự đoán → chạy → giải thích ---------- */
+function renderPredict(){
+ const box=$('#predictBox');
+ box.innerHTML=data.predict.map((p,i)=>{const st=prog.predict[p.id];const ran=st&&st.ran;
+  return `<article class="pq" data-i="${i}"><p class="sc">${p.scenario||''}</p><h3>${i+1}. ${p.q}</h3>
+  <div class="opts">${p.options.map((o,j)=>{let c='opt';if(st&&st.choice===j)c+=ran?(j===p.answer?' right':' wrong'):' pick';if(ran&&j===p.answer)c+=' right';return `<button class="${c}" data-j="${j}" ${st?'disabled':''}>${o}</button>`}).join('')}</div>
+  ${st&&!ran?`<div class="btns" style="margin-top:8px"><button class="pri" data-run>${p.preset?'▶ Chạy kiểm chứng':'Xem đáp án'}</button></div>`:''}
+  ${ran?`<div class="why"><span class="verdict ${st.choice===p.answer?'ok':'no'}">${st.choice===p.answer?'Đúng.':'Chưa đúng.'}</span> ${p.why}<div class="btns" style="margin-top:8px">${p.preset?'<button data-run>Chạy lại kịch bản</button>':''}<button data-redo>Làm lại câu này</button></div></div>`:''}
+  </article>`}).join('')||'<p class="hint">Lab này chưa có câu dự đoán.</p>';
+}
+$('#predictBox').addEventListener('click',e=>{
+ const art=e.target.closest('.pq');if(!art)return;const p=data.predict[+art.dataset.i];
+ const o=e.target.closest('button[data-j]');
+ if(o&&!prog.predict[p.id]){prog.predict[p.id]={choice:+o.dataset.j,ran:false};save();renderPredict();return}
+ if(e.target.closest('[data-run]')){prog.predict[p.id].ran=true;save();renderPredict();if(p.preset)runPreset(p.preset);return}
+ if(e.target.closest('[data-redo]')){delete prog.predict[p.id];save();renderPredict()}
+});
+
+/* ---------- ca trực ---------- */
+let inc=null,incState=null;
+function renderIncPick(){$('#incPick').innerHTML=data.incidents.map((x,i)=>`<button data-i="${i}" aria-pressed="${inc===i}">${i+1}. ${esc(x.title)}${prog.incident[x.id]!=null?` <span class="done-mark">${prog.incident[x.id]}đ</span>`:''}</button>`).join('')}
+function openInc(i){inc=i;incState={used:[],min:0,diag:null,fix:null,lost:false};renderIncPick();renderInc()}
+function renderInc(){
+ const x=data.incidents[inc],s=incState;if(!x){$('#incBox').innerHTML='';return}
+ const opt=(kind,o,j)=>{const pick=s[kind]===j,done=s[kind]!=null,key=kind==='diag'?'diagnosis':'fix';let c='opt';if(done&&j===x[key].answer)c+=' right';else if(pick)c+=' wrong';return `<button class="${c}" data-k="${kind}" data-j="${j}" ${done||(kind==='diag'?!s.used.length:s.diag==null)?'disabled':''}>${o}</button>`};
+ let res='';
+ if(s.fix!=null){const sc=scoreInc(x,s);prog.incident[x.id]=Math.max(prog.incident[x.id]||0,sc);save();renderIncPick();
+  res=`<div class="why"><div class="score">${sc}/100 điểm · ${s.min} phút</div><p><b>Chẩn đoán:</b> ${x.diagnosis.why}</p><p><b>Cách sửa:</b> ${x.fix.why}</p><p><b>Cách senior làm:</b> ${x.debrief}</p><div class="btns"><button data-again>Làm lại ca này</button></div></div>`}
+ $('#incBox').innerHTML=`<div class="inc"><div>
+  <div class="alert"><span>CẢNH BÁO</span>${x.alert}</div><p>${x.context||''}</p>
+  <h4>Công cụ</h4><div class="tools">${x.tools.map((t,j)=>`<button data-t="${j}" class="${s.used.includes(j)?'used':''}" ${s.used.includes(j)||s.fix!=null?'disabled':''}>${esc(t.name)}<small>${t.minutes} phút</small></button>`).join('')}</div>
+  <h4>Chẩn đoán</h4><div class="opts">${x.diagnosis.options.map((o,j)=>opt('diag',o,j)).join('')}</div>
+  <h4>Cách sửa</h4><div class="opts">${x.fix.options.map((o,j)=>opt('fix',o,j)).join('')}</div>${res}
+ </div><div><h4>Nhật ký điều tra <span class="hint">· t = ${s.min} phút</span></h4><pre class="term journal">${s.used.length?s.used.map(j=>{const t=x.tools[j];return `<span class="cmd">$ ${esc(t.name)}</span>\n${esc(t.output)}${t.destructive?'\n<span class="warn">⚠ Thao tác này làm mất bằng chứng.</span>':''}`}).join('\n\n'):'Chưa chạy công cụ nào.'}</pre></div></div>`;
+}
+function scoreInc(x,s){let sc=(s.diag===x.diagnosis.answer?40:0)+(s.fix===x.fix.answer?40:0)+20;for(const j of s.used){const t=x.tools[j];if(t.destructive)sc-=15;else if(!t.useful)sc-=5}return Math.max(0,sc)}
+$('#incPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)openInc(+b.dataset.i)});
+$('#incBox').addEventListener('click',e=>{
+ const x=data.incidents[inc],s=incState;if(!x)return;
+ const t=e.target.closest('button[data-t]');if(t){const j=+t.dataset.t;s.used.push(j);s.min+=x.tools[j].minutes;renderInc();return}
+ const o=e.target.closest('button[data-k]');if(o){s[o.dataset.k]=+o.dataset.j;renderInc();return}
+ if(e.target.closest('[data-again]'))openInc(inc);
+});
+
+/* ---------- đọc output thật ---------- */
+let art=0;
+function renderArt(){
+ const a=data.artifacts[art];if(!a)return;
+ $('#artPick').innerHTML=data.artifacts.map((x,i)=>`<button data-i="${i}" aria-pressed="${i===art}">${esc(x.title)}</button>`).join('');
+ $('#artBox').innerHTML=a.lines.map((line,li)=>`<div class="aline">${line.map(([t,d],ti)=>`<span class="tok${d?' has':''}" ${d?`tabindex="0" data-l="${li}" data-t="${ti}"`:''}>${esc(t)}</span>`).join('')}</div>`).join('');
+ $('#artNote').innerHTML=a.note||'';$('#artExplain').textContent='Chọn một phần có gạch chân.';
+}
+function showTok(el){const a=data.artifacts[art];const [t,d]=a.lines[+el.dataset.l][+el.dataset.t];$$('#artBox .tok.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');$('#artExplain').innerHTML=`<code>${esc(t.trim())}</code><p>${d}</p>`}
+$('#artPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){art=+b.dataset.i;renderArt()}});
+$('#artBox').addEventListener('click',e=>{const el=e.target.closest('.tok.has');if(el)showTok(el)});
+$('#artBox').addEventListener('keydown',e=>{const el=e.target.closest('.tok.has');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showTok(el)}});
+
+/* ---------- thử thách ---------- */
+function renderCh(){
+ $('#chBox').innerHTML=data.challenges.map((c,i)=>`<article class="ch" data-i="${i}"><h3>${i+1}. ${c.goal} ${prog.challenge[c.id]?'<span class="done-mark">✓ Đã đạt</span>':''}</h3>
+ ${c.hint?`<details><summary>Gợi ý</summary><p>${c.hint}</p></details>`:''}
+ <div class="btns" style="margin-top:8px"><button data-go>Mở mô phỏng</button><button class="pri" data-check>Kiểm tra</button></div><div class="res"></div></article>`).join('');
+}
+$('#chBox').addEventListener('click',e=>{
+ const box=e.target.closest('.ch');if(!box)return;const c=data.challenges[+box.dataset.i];
+ if(e.target.closest('[data-go]')){go('hoc');return}
+ if(e.target.closest('[data-check]')){const fn=api.CHECKS[c.check];if(!fn){fail(`CHECKS.${c.check} chưa được định nghĩa`);return}
+  let r;try{r=fn()}catch(err){fail('Lỗi trong CHECKS.'+c.check+': '+err.message);return}
+  if(r.ok){prog.challenge[c.id]=true;save()}
+  box.querySelector('.res').innerHTML=`<div class="why"><span class="verdict ${r.ok?'ok':'no'}">${r.ok?'Đạt.':'Chưa đạt.'}</span> ${esc(r.msg||'')}${r.ok?`<p>${c.why}</p>`:''}</div>`;
+  if(r.ok)box.querySelector('h3').insertAdjacentHTML('beforeend',' <span class="done-mark">✓ Đã đạt</span>')}
+});
+
+/* ---------- phỏng vấn ---------- */
+function renderIv(){
+ $('#ivBox').innerHTML=data.interview.map((q,i)=>{const r=prog.interview[i];return `<article class="iq" data-i="${i}"><div class="ids">${q.ids.map(x=>`<span>${esc(x)}</span>`).join('')}</div><h3>${q.q}</h3>
+ <div class="btns" style="margin-top:8px"><button data-show>Xem ý chính</button>${q.lab?`<button data-open>Mở thí nghiệm liên quan</button>`:''}</div>
+ <ul hidden>${q.points.map(p=>`<li>${p}</li>`).join('')}</ul>
+ <div class="btns rate" style="margin-top:6px">${[[1,'Chưa vững'],[2,'Tạm ổn'],[3,'Sẵn sàng']].map(([v,l])=>`<button data-r="${v}" aria-pressed="${r===v}">${l}</button>`).join('')}</div></article>`}).join('');
+}
+$('#ivBox').addEventListener('click',e=>{
+ const box=e.target.closest('.iq');if(!box)return;const i=+box.dataset.i,q=data.interview[i];
+ if(e.target.closest('[data-show]')){const ul=box.querySelector('ul');ul.hidden=!ul.hidden;return}
+ if(e.target.closest('[data-open]')){if(q.preset)runPreset(q.preset);else go(q.lab);return}
+ const r=e.target.closest('[data-r]');if(r){prog.interview[i]=+r.dataset.r;save();for(const b of box.querySelectorAll('[data-r]'))b.setAttribute('aria-pressed',b===r)}
+});
+
+/* ---------- ghi chú ---------- */
+function renderNotes(){
+ const link=s=>/^https?:\/\//.test(s)?`<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`:esc(s);
+ $('#corrBox').innerHTML=data.corrections.length?`<div class="scroll"><table><thead><tr><th>Chỗ trong bài</th><th>Bài viết nói</th><th>Thực tế</th><th>Nguồn</th></tr></thead><tbody>${data.corrections.map(c=>`<tr><td>${esc(c.where)}</td><td>${c.claim}</td><td>${c.fix}</td><td>${link(c.source)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Đã kiểm chứng, không thấy chỗ sai đáng kể.</p>';
+ const M=api.MODEL;const keys=Object.keys(M);
+ $('#modelBox').innerHTML=keys.length?`<table><thead><tr><th>Hằng số</th><th>Giá trị</th><th>Ý nghĩa</th><th>Căn cứ</th></tr></thead><tbody>${keys.map(k=>`<tr><td><code>${esc(k)}</code></td><td>${esc(M[k].v)}${M[k].unit?' '+esc(M[k].unit):''}</td><td>${esc(M[k].what)}</td><td>${esc(M[k].basis)}</td></tr>`).join('')}</tbody></table>`:'<p>Lab này không có mô hình số.</p>';
+ $('#srcBox').innerHTML=`<ul>${data.sources.map(s=>`<li><b>${esc(s.code)}</b> · <code>${esc(s.path)}</code></li>`).join('')}${data.refs.map(s=>`<li>Tham khảo: <b>${esc(s.code)}</b> · <code>${esc(s.path)}</code>${s.sections?' ('+esc(s.sections)+')':''}</li>`).join('')}</ul>`;
+}
+
+/* ---------- khởi động ---------- */
+function start(labApi){
+ api=Object.assign(api,labApi);
+ for(const p of data.predict)if(p.preset&&!api.PRESETS[p.preset])fail(`predict ${p.id}: preset "${p.preset}" không có trong PRESETS`);
+ for(const c of data.challenges)if(!api.CHECKS[c.check])fail(`challenge ${c.id}: CHECKS.${c.check} chưa được định nghĩa`);
+ renderHeader();renderPredict();renderIncPick();if(data.incidents.length)openInc(0);renderArt();renderCh();renderIv();renderNotes();renderProgress();route();
+}
+addEventListener('hashchange',route);
+function transport(ctl,{reset,speeds=[[0.5,'0.5×'],[1,'1×'],[2,'2×'],[5,'5×']]}={}){
+ const bp=$('#btnPlay');if(bp)bp.addEventListener('click',()=>{bp.textContent=ctl.toggle()?'Tạm dừng':'Tiếp tục'});
+ const br=$('#btnReset');if(br&&reset)br.addEventListener('click',()=>{reset();ctl.play();if(bp)bp.textContent='Tạm dừng'});
+ const sg=$('#speedSeg');if(sg)seg(sg,speeds,ctl.speed,v=>ctl.speed=+v);
+}
+window.Lab={$,$$,esc,data,color,onTheme,rng,fit,onResize,fmt,fmtMs,quantile,loop,range,seg,tiles,transport,go,start,fail};
+})();
+</script>
+
+<!-- ================= SCRIPT RIÊNG CỦA LAB W01-L04 ================= -->
+<script>
+{
+const {$,$$,esc,rng,fit,onResize,loop,range,seg,tiles,color,onTheme,fmt,fmtMs,quantile,transport,start}=Lab;
+
+/* ==================== 1. MÔ HÌNH NHÂN QUẢ HEAP & GC ==================== */
+const MODEL={
+ HEAP_MB:{v:256,unit:'MB',what:'Tổng dung lượng heap mô phỏng (256 ô × 1 MB)',basis:'Đủ lớn để thấy rõ Young/Old Gen và lỗ phân mảnh'},
+ EDEN_MB:{v:48,unit:'MB',what:'Dung lượng vùng Eden ở chế độ Generational',basis:'Tỉ lệ ~19% heap cho Eden, chừa chỗ cho 2 Survivor & Old Gen'},
+ TARGET_SURVIVOR_RATIO:{v:0.5,unit:'tỷ lệ',what:'Ngưỡng đầy Survivor để hạ Tenuring Threshold',basis:'Mặc định HotSpot -XX:TargetSurvivorRatio=50'},
+ MAX_AGE_LIMIT:{v:15,unit:'lần',what:'Trần tuổi tối đa của object trong Mark Word',basis:'HotSpot Mark Word dành đúng 4 bit cho age (0–15)'},
+ ROOT_SCAN_MS:{v:1.2,unit:'ms',what:'Chi phí nền dừng safepoint và quét GC Roots',basis:'Ước lượng minh hoạ chi phí nền mỗi lần STW'},
+ MARK_MS_PER_MB:{v:0.18,unit:'ms/MB',what:'Chi phí trace đồ thị object sống ở pha Mark',basis:'Ước lượng minh hoạ tỉ lệ với live set'},
+ SWEEP_MS_PER_MB:{v:0.08,unit:'ms/MB',what:'Chi phí quét tuyến tính không gian heap ở pha Sweep',basis:'Ước lượng minh hoạ Mark-Sweep phụ thuộc heap size'},
+ COPY_MS_PER_MB:{v:0.65,unit:'ms/MB',what:'Chi phí copy object sống sang To-space / Old Gen',basis:'Ước lượng minh hoạ Copying pause tỉ lệ với live bytes'},
+ COMPACT_MS_PER_MB:{v:1.35,unit:'ms/MB',what:'Chi phí di chuyển object và sửa tham chiếu pha Compact',basis:'Ước lượng phản ánh Compact nặng hơn Copying ~2×'},
+ SOFT_LRU_MS_PER_MB:{v:1000,unit:'ms/MB',what:'Thời gian giữ SoftReference mỗi MB heap trống',basis:'Mặc định HotSpot -XX:SoftRefLRUPolicyMSPerMB=1000'},
+ TICK:{v:0.05,unit:'s',what:'Bước thời gian mô phỏng',basis:'20 bước/giây cho chuyển động mượt và ổn định'}
+};
+
+const PRESETS={
+ healthy:{algo:'generational',allocRate:80,infantPct:92,survivorMB:20,maxTenuring:15,leakRate:0,largeObjMB:4},
+ prematurePromo:{algo:'generational',allocRate:90,infantPct:82,survivorMB:4,maxTenuring:15,leakRate:0,largeObjMB:4},
+ highSurvival:{algo:'generational',allocRate:80,infantPct:55,survivorMB:36,maxTenuring:15,leakRate:0,largeObjMB:4},
+ markSweepFrag:{algo:'sweep',allocRate:70,infantPct:75,survivorMB:16,maxTenuring:15,leakRate:0,largeObjMB:10},
+ compactSlow:{algo:'compact',allocRate:80,infantPct:90,survivorMB:16,maxTenuring:15,leakRate:0,largeObjMB:10},
+ leakOldGen:{algo:'generational',allocRate:90,infantPct:88,survivorMB:14,maxTenuring:8,leakRate:10,largeObjMB:4}
+};
+
+const P={...PRESETS.healthy};
+let S,R;
+
+function oldCap(){return Math.max(32,MODEL.HEAP_MB.v-MODEL.EDEN_MB.v-2*P.survivorMB)}
+function sumMB(arr){let m=0;for(let i=0;i<arr.length;i++)m+=arr[i].size;return m}
+function isAlive(o,t){return o.leaked||t<o.born+o.ttl}
+
+function setEvent(msg,kind=''){
+ const el=$('#gcEvent');
+ el.className='sim-event'+(kind?' '+kind:'');
+ el.textContent='Ghi chú mô phỏng: '+msg;
+}
+
+function reset(){
+ R=rng(202604);
+ S={
+  t:0,nextId:1,allocCarry:0,allocCount:0,
+  eden:[],survFrom:[],survTo:[],fromIdx:0,old:[],
+  effThreshold:P.maxTenuring,
+  slots:new Array(MODEL.HEAP_MB.v).fill(null),
+  flatObjs:[],nextFree:0,
+  youngGCs:0,fullGCs:0,fragFails:0,oom:false,
+  pauses:[],allocWin:[],promoWin:[],hist:[],lastHistT:-1,
+  lastSweepFlash:0
+ };
+ setEvent('Đã khởi tạo heap 256 MB. Theo dõi từng chu kỳ cấp phát và thu gom.');
+ updateLegend();
+ readouts();
+ drawGC();
+}
+
+function makeObj(forceLarge=false){
+ const isLarge=forceLarge||(S.allocCount%8===7);
+ const size=isLarge?P.largeObjMB:(1+Math.floor(R()*3));
+ const leakProb=P.allocRate>0?Math.min(0.6,P.leakRate/P.allocRate):0;
+ const leaked=R()<leakProb;
+ let ttl;
+ if(leaked){ttl=Infinity}
+ else if(R()<P.infantPct/100){ttl=0.01+R()*0.03}
+ else{ttl=0.55+R()*1.15}
+ S.allocCount++;
+ return{id:S.nextId++,size,born:S.t,ttl,age:0,leaked,start:-1};
+}
+
+function recordPause(ms,kind){
+ S.pauses.push({t:S.t,ms,kind});
+ while(S.pauses.length&&S.pauses[0].t<S.t-20)S.pauses.shift();
+}
+
+function runMinorGC(){
+ S.youngGCs++;
+ const candidates=[...S.eden,...S.survFrom];
+ const newTo=[];
+ let toUsed=0,copiedMB=0,promotedMB=0,overflowed=false;
+ for(const o of candidates){
+  if(!isAlive(o,S.t))continue;
+  o.age=Math.min(MODEL.MAX_AGE_LIMIT.v,o.age+1);
+  copiedMB+=o.size;
+  if(o.age>S.effThreshold||toUsed+o.size>P.survivorMB){
+   if(o.age<=S.effThreshold)overflowed=true;
+   S.old.push(o);
+   promotedMB+=o.size;
+  }else{
+   newTo.push(o);
+   toUsed+=o.size;
+  }
+ }
+ // Luật tính động Tenuring Threshold của HotSpot: cộng dồn theo tuổi tới TargetSurvivorRatio (50%)
+ const byAge=new Array(MODEL.MAX_AGE_LIMIT.v+1).fill(0);
+ for(const o of newTo)byAge[o.age]+=o.size;
+ const targetMB=P.survivorMB*MODEL.TARGET_SURVIVOR_RATIO.v;
+ let cum=0,nextThresh=P.maxTenuring;
+ for(let a=1;a<=P.maxTenuring;a++){
+  cum+=byAge[a];
+  if(cum>targetMB){nextThresh=a;break}
+ }
+ if(overflowed&&nextThresh>1)nextThresh=1;
+ S.effThreshold=Math.max(1,Math.min(P.maxTenuring,nextThresh));
+ S.eden=[];
+ S.survFrom=newTo;
+ S.survTo=[];
+ S.fromIdx=1-S.fromIdx;
+ if(promotedMB>0)S.promoWin.push({t:S.t,mb:promotedMB});
+ const pauseMs=MODEL.ROOT_SCAN_MS.v+copiedMB*MODEL.COPY_MS_PER_MB.v;
+ recordPause(pauseMs,'young');
+ S.hist.push({t:S.t,oldMB:sumMB(S.old),pauseMs,kind:'young',thresh:S.effThreshold});
+ if(S.hist.length>140)S.hist.shift();
+ if(overflowed||S.effThreshold<=2){
+  setEvent(`Minor GC #${S.youngGCs}: copy ${copiedMB} MB sống (${fmtMs(pauseMs)}). Survivor đầy → threshold tụt còn ${S.effThreshold}, đẩy sớm ${promotedMB} MB lên Old Gen!`,'warn');
+ }else{
+  setEvent(`Minor GC #${S.youngGCs}: copy ${copiedMB} MB sống sang S${S.fromIdx} (${fmtMs(pauseMs)}), promote ${promotedMB} MB, threshold giữ ${S.effThreshold}/${P.maxTenuring}.`);
+ }
+ if(sumMB(S.old)>=oldCap()){runFullGC()}
+}
+
+function runFullGC(){
+ S.fullGCs++;
+ const beforeOld=sumMB(S.old);
+ const allLive=[];
+ for(const o of S.eden)if(isAlive(o,S.t))allLive.push(o);
+ for(const o of S.survFrom)if(isAlive(o,S.t))allLive.push(o);
+ for(const o of S.old)if(isAlive(o,S.t))allLive.push(o);
+ S.eden=[];S.survFrom=[];S.survTo=[];
+ S.old=allLive;
+ const liveMB=sumMB(S.old);
+ const pauseMs=MODEL.ROOT_SCAN_MS.v+MODEL.HEAP_MB.v*MODEL.SWEEP_MS_PER_MB.v+liveMB*MODEL.COMPACT_MS_PER_MB.v;
+ recordPause(pauseMs,'full');
+ S.hist.push({t:S.t,oldMB:liveMB,pauseMs,kind:'full',thresh:S.effThreshold});
+ if(S.hist.length>140)S.hist.shift();
+ if(liveMB>=oldCap()*0.96){
+  S.oom=true;
+  setEvent(`Full GC #${S.fullGCs} (${fmtMs(pauseMs)}): Old Gen ${beforeOld} → ${liveMB}/${oldCap()} MB. Đối tượng leak đã lấp kín heap — OutOfMemoryError: Java heap space!`,'bad');
+ }else{
+  const dropped=beforeOld-liveMB;
+  setEvent(`Full GC #${S.fullGCs} (Mark-Compact, ${fmtMs(pauseMs)}): Old Gen ${beforeOld} → ${liveMB} MB (dọn được ${Math.max(0,dropped)} MB rác).`,'bad');
+ }
+}
+
+function maxContigFree(){
+ let best=0,cur=0;
+ for(let i=0;i<S.slots.length;i++){
+  if(S.slots[i]===null){cur++;if(cur>best)best=cur}else cur=0;
+ }
+ return best;
+}
+function totalFreeSlots(){
+ let c=0;for(let i=0;i<S.slots.length;i++)if(S.slots[i]===null)c++;return c;
+}
+function findFirstFit(size){
+ let run=0,start=0;
+ for(let i=0;i<S.slots.length;i++){
+  if(S.slots[i]===null){if(run===0)start=i;run++;if(run>=size)return start}
+  else run=0;
+ }
+ return -1;
+}
+function placeFlat(o,start){
+ o.start=start;
+ for(let i=start;i<start+o.size;i++)S.slots[i]=o.id;
+ S.flatObjs.push(o);
+}
+
+function runMarkSweep(){
+ S.youngGCs++;
+ const alive=[];let liveMB=0,reclaimed=0;
+ for(const o of S.flatObjs){
+  if(isAlive(o,S.t)){alive.push(o);liveMB+=o.size}
+  else{
+   reclaimed+=o.size;
+   for(let i=o.start;i<o.start+o.size;i++)S.slots[i]=null;
+  }
+ }
+ S.flatObjs=alive;
+ const pauseMs=MODEL.ROOT_SCAN_MS.v+liveMB*MODEL.MARK_MS_PER_MB.v+MODEL.HEAP_MB.v*MODEL.SWEEP_MS_PER_MB.v;
+ recordPause(pauseMs,'young');
+ const maxFree=maxContigFree(),totFree=totalFreeSlots();
+ S.hist.push({t:S.t,oldMB:liveMB,pauseMs,kind:'young',thresh:maxFree});
+ if(S.hist.length>140)S.hist.shift();
+ setEvent(`Mark-Sweep #${S.youngGCs} (${fmtMs(pauseMs)}): dọn tại chỗ ${reclaimed} MB. Trống tổng ${totFree} MB, nhưng khối liên tục lớn nhất chỉ còn ${maxFree} MB.`,maxFree<P.largeObjMB?'warn':'');
+}
+
+function runFlatCompact(reason){
+ S.fullGCs++;
+ const alive=[];let liveMB=0;
+ for(const o of S.flatObjs)if(isAlive(o,S.t)){alive.push(o);liveMB+=o.size}
+ S.slots.fill(null);
+ let pos=0;
+ for(const o of alive){
+  o.start=pos;
+  for(let i=pos;i<pos+o.size;i++)S.slots[i]=o.id;
+  pos+=o.size;
+ }
+ S.flatObjs=alive;
+ S.nextFree=pos;
+ const pauseMs=MODEL.ROOT_SCAN_MS.v+MODEL.HEAP_MB.v*MODEL.SWEEP_MS_PER_MB.v+liveMB*(MODEL.MARK_MS_PER_MB.v+MODEL.COMPACT_MS_PER_MB.v);
+ recordPause(pauseMs,'full');
+ S.hist.push({t:S.t,oldMB:liveMB,pauseMs,kind:'full',thresh:MODEL.HEAP_MB.v-liveMB});
+ if(S.hist.length>140)S.hist.shift();
+ if(liveMB>=MODEL.HEAP_MB.v-2){
+  S.oom=true;
+  setEvent(`Mark-Compact #${S.fullGCs} (${fmtMs(pauseMs)}): live set ${liveMB}/${MODEL.HEAP_MB.v} MB — OutOfMemoryError!`,'bad');
+ }else{
+  setEvent(`Mark-Compact #${S.fullGCs} (${reason}, ${fmtMs(pauseMs)}): dồn ${liveMB} MB sống về đầu heap → khối trống liên tục = ${MODEL.HEAP_MB.v-liveMB} MB.`,reason.includes('phân mảnh')?'bad':'warn');
+ }
+}
+
+function step(dt){
+ if(S.oom)return;
+ S.t+=dt;
+ S.allocCarry+=P.allocRate*dt;
+ while(S.allocCarry>=1.5&&!S.oom){
+  const o=makeObj();
+  S.allocCarry-=o.size;
+  S.allocWin.push({t:S.t,mb:o.size});
+  if(P.algo==='generational'){
+   if(sumMB(S.eden)+o.size>MODEL.EDEN_MB.v){runMinorGC()}
+   if(!S.oom)S.eden.push(o);
+  }else if(P.algo==='sweep'){
+   let pos=findFirstFit(o.size);
+   if(pos<0){
+    const totFree=totalFreeSlots();
+    if(totFree>=o.size){S.fragFails++}
+    runMarkSweep();
+    pos=findFirstFit(o.size);
+    if(pos<0){
+     if(totalFreeSlots()>=o.size){S.fragFails++}
+     runFlatCompact('fallback vì phân mảnh cho mảng '+o.size+' MB');
+     pos=findFirstFit(o.size);
+    }
+   }
+   if(pos>=0)placeFlat(o,pos);else S.oom=true;
+  }else{
+   if(S.nextFree+o.size>MODEL.HEAP_MB.v){runFlatCompact('heap đầy — bump pointer chạm trần')}
+   if(!S.oom&&S.nextFree+o.size<=MODEL.HEAP_MB.v){placeFlat(o,S.nextFree);S.nextFree+=o.size}
+  }
+ }
+ while(S.allocWin.length&&S.allocWin[0].t<S.t-5)S.allocWin.shift();
+ while(S.promoWin.length&&S.promoWin[0].t<S.t-5)S.promoWin.shift();
+ if(S.t-S.lastHistT>=0.4){
+  S.lastHistT=S.t;
+  const used=P.algo==='generational'?sumMB(S.old):S.flatObjs.reduce((a,o)=>a+(isAlive(o,S.t)?o.size:0),0);
+  S.hist.push({t:S.t,oldMB:used,pauseMs:0,kind:'sample',thresh:S.effThreshold});
+  if(S.hist.length>140)S.hist.shift();
+ }
+}
+
+/* ==================== VẼ CANVAS MÔ PHỎNG CHÍNH ==================== */
+const gcCv=$('#gcCanvas');
+function objColor(o){
+ if(o.leaked)return color('red');
+ if(!isAlive(o,S.t))return color('dead');
+ if(o.age===0)return color('blue');
+ if(o.age<=3)return color('green');
+ if(o.age<=8)return color('amber');
+ return color('violet');
+}
+
+function drawBand(g,x,y,w,h,cap,objs,label,markerRatio=0){
+ g.fillStyle=color('ink');g.font='600 12px Inter,sans-serif';g.textBaseline='bottom';
+ const used=sumMB(objs);
+ g.fillText(`${label} (${used}/${cap} MB)`,x,y-4);
+ g.fillStyle=color('hole');g.strokeStyle=color('line');g.lineWidth=1;
+ g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);
+ let px=x+1;
+ const innerW=w-2;
+ for(const o of objs){
+  const bw=Math.max(2,(o.size/cap)*innerW);
+  if(px+bw>x+w-1)break;
+  g.fillStyle=objColor(o);
+  g.fillRect(px,y+2,Math.max(1,bw-1),h-4);
+  px+=bw;
+ }
+ if(markerRatio>0){
+  const mx=x+w*markerRatio;
+  g.save();g.strokeStyle=color('amber');g.setLineDash([4,3]);g.lineWidth=1.5;
+  g.beginPath();g.moveTo(mx,y-2);g.lineTo(mx,y+h+2);g.stroke();
+  g.restore();
+ }
+}
+
+function drawGC(){
+ const {g,W,H}=fit(gcCv);
+ g.clearRect(0,0,W,H);
+ const pad=12,chartH=96,topH=H-chartH-22;
+ if(P.algo==='generational'){
+  const compact=W<460;
+  const rowH=Math.min(34,Math.floor((topH-78)/3));
+  const y1=22;
+  drawBand(g,pad,y1,W-2*pad,rowH,MODEL.EDEN_MB.v,S.eden,compact?'Eden (TLAB)':'Eden (TLAB bump pointer)');
+  const y2=y1+rowH+26;
+  const halfW=(W-2*pad-12)/2;
+  const s0Objs=S.fromIdx===0?S.survFrom:S.survTo;
+  const s1Objs=S.fromIdx===1?S.survFrom:S.survTo;
+  const s0Lbl=compact?`S0 (${S.fromIdx===0?'FROM':'TO'})`:`S0 (${S.fromIdx===0?'FROM':'TO'}) · vạch 50%`;
+  const s1Lbl=compact?`S1 (${S.fromIdx===1?'FROM':'TO'})`:`S1 (${S.fromIdx===1?'FROM':'TO'}) · vạch 50%`;
+  drawBand(g,pad,y2,halfW,rowH,P.survivorMB,s0Objs,s0Lbl,MODEL.TARGET_SURVIVOR_RATIO.v);
+  drawBand(g,pad+halfW+12,y2,halfW,rowH,P.survivorMB,s1Objs,s1Lbl,MODEL.TARGET_SURVIVOR_RATIO.v);
+  const y3=y2+rowH+26;
+  const oldLbl=compact?`Old Gen (promote > ${S.effThreshold})`:`Old Generation (promote khi age > ${S.effThreshold} hoặc Survivor tràn)`;
+  drawBand(g,pad,y3,W-2*pad,rowH+4,oldCap(),S.old,oldLbl);
+ }else{
+  const compact=W<460;
+  const cols=W<420?16:32,rows=Math.ceil(MODEL.HEAP_MB.v/cols);
+  const cw=(W-2*pad)/cols,ch=Math.min(20,(topH-26)/rows);
+  g.fillStyle=color('ink');g.font='600 12px Inter,sans-serif';g.textBaseline='bottom';
+  const modeLbl=P.algo==='sweep'
+   ?(compact?'Heap 256 MB — Mark-Sweep (không dồn)':'Heap phẳng 256 MB — Mark-Sweep (free-list first-fit, không dồn)')
+   :(compact?'Heap 256 MB — Mark-Compact (dồn về đầu)':'Heap phẳng 256 MB — Mark-Compact (bump pointer + dồn về đầu)');
+  g.fillText(modeLbl,pad,18);
+  const byId=new Map();for(const o of S.flatObjs)byId.set(o.id,o);
+  // Tìm vị trí khối trống liên tục lớn nhất để làm nổi bật
+  let bestStart=-1,bestLen=0,curS=0,curL=0;
+  for(let i=0;i<MODEL.HEAP_MB.v;i++){
+   if(S.slots[i]===null){if(curL===0)curS=i;curL++;if(curL>bestLen){bestLen=curL;bestStart=curS}}
+   else curL=0;
+  }
+  for(let i=0;i<MODEL.HEAP_MB.v;i++){
+   const r=Math.floor(i/cols),c=i%cols;
+   const x=pad+c*cw,y=24+r*ch;
+   const id=S.slots[i];
+   if(id===null){
+    g.fillStyle=color('hole');g.fillRect(x+0.5,y+0.5,cw-1,ch-1);
+    if(i>=bestStart&&i<bestStart+bestLen&&bestLen>0){
+     g.strokeStyle=bestLen<P.largeObjMB?color('red'):color('green');
+     g.lineWidth=1;g.strokeRect(x+1,y+1,cw-2,ch-2);
+    }
+   }else{
+    const o=byId.get(id);
+    g.fillStyle=o?objColor(o):color('blue');
+    g.fillRect(x+0.5,y+0.5,cw-1,ch-1);
+   }
+  }
+ }
+
+ // Biểu đồ chuỗi thời gian phía dưới
+ const cy=H-chartH,cw=W-2*pad;
+ g.fillStyle=color('panel');g.fillRect(pad,cy,cw,chartH-6);
+ g.strokeStyle=color('line');g.lineWidth=1;g.strokeRect(pad,cy,cw,chartH-6);
+ g.fillStyle=color('mute');g.font='11px Inter,sans-serif';g.textBaseline='top';
+ const capMax=P.algo==='generational'?oldCap():MODEL.HEAP_MB.v;
+ g.fillText(W<460?`${P.algo==='generational'?'Old Gen':'Live'} (max ${capMax}M) & Pause`:`${P.algo==='generational'?'Old Gen':'Live Heap'} (đường xanh/đỏ, max ${capMax} MB) & GC Pause (cột)`,pad+6,cy+4);
+ if(S.hist.length>1){
+  const maxPause=Math.max(40,...S.hist.map(h=>h.pauseMs));
+  // Vẽ cột pause
+  S.hist.forEach((h,i)=>{
+   if(h.pauseMs<=0)return;
+   const x=pad+4+(i/(S.hist.length-1))*(cw-8);
+   const bh=Math.min(chartH-24,(h.pauseMs/maxPause)*(chartH-26));
+   g.fillStyle=h.kind==='full'?color('red'):color('green');
+   g.fillRect(x-1.5,cy+chartH-8-bh,3,bh);
+  });
+  // Vẽ đường Old Gen / Live Heap
+  g.strokeStyle=P.leakRate>0?color('red'):color('blue');g.lineWidth=2;
+  g.beginPath();
+  S.hist.forEach((h,i)=>{
+   const x=pad+4+(i/(S.hist.length-1))*(cw-8);
+   const y=cy+chartH-10-Math.min(1,h.oldMB/capMax)*(chartH-28);
+   if(i===0)g.moveTo(x,y);else g.lineTo(x,y);
+  });
+  g.stroke();
+ }
+ if(S.oom){
+  g.fillStyle='rgba(212,35,26,0.88)';g.fillRect(pad,H/2-26,W-2*pad,52);
+  g.fillStyle='#fff';g.font='700 15px Inter,sans-serif';g.textBaseline='middle';
+  g.fillText('OutOfMemoryError: Java heap space — Bấm "Chạy lại" hoặc giảm Leak',pad+14,H/2);
+ }
+}
+
+function updateLegend(){
+ $('#gcLegend').innerHTML=
+  '<span><i style="background:var(--blue)"></i>Sống (age 0 / Eden)</span>'+
+  '<span><i style="background:var(--green)"></i>Sống (age 1–3)</span>'+
+  '<span><i style="background:var(--amber)"></i>Sống (age 4–8)</span>'+
+  '<span><i style="background:var(--violet)"></i>Sống lâu (age 9+)</span>'+
+  '<span><i style="background:var(--dead)"></i>Chết (chờ GC)</span>'+
+  '<span><i style="background:var(--red)"></i>Leak (GC Root giữ)</span>';
+}
+
+function calcRates(){
+ const span=Math.max(1,Math.min(5,S.t));
+ const aMB=S.allocWin.reduce((s,x)=>s+x.mb,0);
+ const pMB=S.promoWin.reduce((s,x)=>s+x.mb,0);
+ return{allocMBs:aMB/span,promoMBs:pMB/span};
+}
+
+function readouts(){
+ const {allocMBs,promoMBs}=calcRates();
+ const p99=quantile(S.pauses.map(x=>x.ms),0.99);
+ const maxFree=P.algo==='generational'?oldCap()-sumMB(S.old):maxContigFree();
+ const items=[
+  ['Allocation Rate',fmt(allocMBs,0)+' MB/s',false],
+  [P.algo==='generational'?'Promotion Rate':'Lỗi phân mảnh',P.algo==='generational'?fmt(promoMBs,1)+' MB/s':String(S.fragFails),P.algo==='generational'?promoMBs>8:S.fragFails>0],
+  [P.algo==='generational'?'Threshold hiệu dụng':'Khối trống liên tục max',P.algo==='generational'?`${S.effThreshold} / ${P.maxTenuring}`:`${maxFree} MB`,P.algo==='generational'?S.effThreshold<=2:maxFree<P.largeObjMB],
+  ['P99 GC pause (20 s)',fmtMs(p99),p99>40],
+  [P.algo==='generational'?'Young / Full GC':'Sweep / Compact',`${S.youngGCs} / ${S.fullGCs}`,S.fullGCs>0],
+  ['Thời gian chạy',fmt(S.t,1)+' s',S.oom]
+ ];
+ tiles($('#readouts'),items);
+}
+
+/* ==================== ĐIỀU KHIỂN MÔ PHỎNG CHÍNH ==================== */
+const algoCtrl=seg($('#algoSeg'),[['generational','Copying (Gen)'],['sweep','Mark-Sweep'],['compact','Mark-Compact']],P.algo,v=>{P.algo=v;reset()});
+const rBox=$('#ranges');
+const ctl={
+ allocRate:range(rBox,{id:'r-alloc',label:'Allocation Rate',min:20,max:160,step:5,value:P.allocRate,fmt:v=>v+' MB/s',onInput:v=>P.allocRate=v}),
+ infantPct:range(rBox,{id:'r-infant',label:'Tỷ lệ chết trẻ (Eden)',min:40,max:98,step:1,value:P.infantPct,fmt:v=>v+'%',hint:'Weak Generational Hypothesis: thường > 90%',onInput:v=>P.infantPct=v}),
+ survivorMB:range(rBox,{id:'r-surv',label:'Survivor S0 / S1',min:4,max:40,step:2,value:P.survivorMB,fmt:v=>v+' MB',hint:'Mỗi vùng S0 và S1 (-XX:SurvivorRatio)',onInput:v=>{P.survivorMB=v;reset()}}),
+ maxTenuring:range(rBox,{id:'r-ten',label:'MaxTenuringThreshold',min:1,max:15,step:1,value:P.maxTenuring,fmt:v=>v+' lần',hint:'Trần tuổi tối đa 15 (4 bit trong Mark Word)',onInput:v=>{P.maxTenuring=v;S.effThreshold=Math.min(S.effThreshold,v)}}),
+ leakRate:range(rBox,{id:'r-leak',label:'Tốc độ leak (static List)',min:0,max:14,step:1,value:P.leakRate,fmt:v=>v+' MB/s',onInput:v=>P.leakRate=v}),
+ largeObjMB:range(rBox,{id:'r-large',label:'Mảng lớn định kỳ',min:2,max:12,step:1,value:P.largeObjMB,fmt:v=>v+' MB',hint:'Làm lộ lỗi phân mảnh ở Mark-Sweep',onInput:v=>P.largeObjMB=v})
+};
+
+$('#presetBar').innerHTML=[
+ ['healthy','Khỏe mạnh'],
+ ['prematurePromo','Premature Promotion'],
+ ['highSurvival','Sống sót cao'],
+ ['markSweepFrag','Mark-Sweep phân mảnh'],
+ ['compactSlow','Mark-Compact'],
+ ['leakOldGen','Memory leak']
+].map(([k,l])=>`<button type="button" data-p="${k}">${l}</button>`).join('');
+
+function applyPreset(name){
+ Object.assign(P,PRESETS[name]);
+ algoCtrl.set(P.algo);
+ for(const k in ctl)ctl[k].set(P[k]);
+ reset();
+}
+$('#presetBar').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(b.dataset.p)});
+$('#btnStepGC').addEventListener('click',()=>{
+ if(S.oom)return;
+ if(P.algo==='generational')runMinorGC();
+ else if(P.algo==='sweep')runMarkSweep();
+ else runFlatCompact('ép chạy tay');
+ readouts();drawGC();
+});
+
+/* ==================== 2. PHÒNG THÍ NGHIỆM ĐỒ THỊ, REFS, NEW & COLLECTOR ==================== */
+const subPanels=['graph','refs','new','pick'];
+seg($('#subModeSeg'),[['graph','Đồ thị GC Roots'],['refs','4 loại Reference'],['new','5 bước new'],['pick','Chọn Collector']],'graph',v=>{
+ subPanels.forEach(p=>$('#sub-'+p).classList.toggle('on',p===v));
+ if(v==='graph')drawGraph();
+});
+
+/* ---------- 2A. Đồ thị Object & GC Roots ---------- */
+const GRAPH_SCENES={
+ island:{
+  name:'Cắt GC Root & Island of Isolation',
+  nodes:[
+   {id:'rStack',label:'Stack: main()',sub:'GC Root (Local)',root:true,x:0.12,y:0.22},
+   {id:'rStatic',label:'Class.cache',sub:'GC Root (Static/Heap)',root:true,x:0.12,y:0.56},
+   {id:'rJNI',label:'JNI Global',sub:'GC Root (Native)',root:true,x:0.12,y:0.84},
+   {id:'A',label:'Obj A',sub:'IslandDemo',root:false,x:0.44,y:0.18},
+   {id:'B',label:'Obj B',sub:'IslandDemo',root:false,x:0.74,y:0.18},
+   {id:'List',label:'ArrayList',sub:'cache',root:false,x:0.44,y:0.56},
+   {id:'C',label:'"cached-1"',sub:'String',root:false,x:0.74,y:0.56},
+   {id:'N',label:'NativeBuf',sub:'JNI held',root:false,x:0.44,y:0.84},
+   {id:'D',label:'Obj D',sub:'Temp',root:false,x:0.82,y:0.84}
+  ],
+  edges:[
+   {id:'e1',from:'rStack',to:'A',lbl:'a',active:true},
+   {id:'e2',from:'rStack',to:'B',lbl:'b',active:true},
+   {id:'e3',from:'A',to:'B',lbl:'friend',active:true},
+   {id:'e4',from:'B',to:'A',lbl:'friend',active:true},
+   {id:'e5',from:'rStatic',to:'List',lbl:'static',active:true},
+   {id:'e6',from:'List',to:'C',lbl:'[0]',active:true},
+   {id:'e7',from:'rJNI',to:'N',lbl:'jni',active:true}
+  ]
+ },
+ leaks:{
+  name:'4 Pattern Memory Leak',
+  nodes:[
+   {id:'rStatic',label:'EventBus.list',sub:'GC Root (Static)',root:true,x:0.12,y:0.20},
+   {id:'rThread',label:'Pool Thread',sub:'GC Root (Active)',root:true,x:0.12,y:0.74},
+   {id:'Inner',label:'Handler',sub:'Non-static inner',root:false,x:0.44,y:0.20},
+   {id:'Outer',label:'Session',sub:'byte[10MB]',root:false,x:0.78,y:0.20},
+   {id:'TLMap',label:'ThreadLocalMap',sub:'Entry[]',root:false,x:0.42,y:0.74},
+   {id:'Key',label:'ThreadLocal',sub:'Weak key',root:false,x:0.68,y:0.54},
+   {id:'Val',label:'UserCtx 10MB',sub:'Strong value!',root:false,x:0.78,y:0.84}
+  ],
+  edges:[
+   {id:'l1',from:'rStatic',to:'Inner',lbl:'listeners',active:true},
+   {id:'l2',from:'Inner',to:'Outer',lbl:'this$0',active:true},
+   {id:'l3',from:'rThread',to:'TLMap',lbl:'threadLocals',active:true},
+   {id:'l4',from:'TLMap',to:'Key',lbl:'weak',active:true,weak:true},
+   {id:'l5',from:'TLMap',to:'Val',lbl:'strong (remove!)',active:true}
+  ]
+ }
+};
+
+let gScene='island',gNodes=[],gEdges=[],gTraced=false,gReach=new Set(),gSwept=new Set();
+function loadGraph(key){
+ gScene=key;
+ const sc=GRAPH_SCENES[key];
+ gNodes=sc.nodes.map(n=>({...n}));
+ gEdges=sc.edges.map(e=>({...e}));
+ gTraced=false;gReach=new Set();gSwept=new Set();
+ renderEdgeButtons();
+ $('#graphNote').className='sim-event';
+ $('#graphNote').textContent=key==='island'
+  ?'Thử cắt cả hai cạnh a và b (để tạo Island of Isolation A ⇄ B), rồi bấm "Chạy Mark (BFS)"!'
+  :'Thử cắt cạnh "listeners" (unregister) hoặc "strong (remove!)" (gọi ThreadLocal.remove()), rồi bấm "Chạy Mark (BFS)".';
+ drawGraph();
+}
+seg($('#graphSceneSeg'),[['island','Island of Isolation'],['leaks','4 Pattern Leak']],'island',loadGraph);
+
+function traceGraph(){
+ gTraced=true;gReach=new Set();
+ const q=[];
+ for(const n of gNodes)if(n.root&&!gSwept.has(n.id)){gReach.add(n.id);q.push(n.id)}
+ while(q.length){
+  const cur=q.shift();
+  for(const e of gEdges){
+   if(!e.active||e.weak||gSwept.has(e.to))continue;
+   if(e.from===cur&&!gReach.has(e.to)){gReach.add(e.to);q.push(e.to)}
+  }
+ }
+ const dead=gNodes.filter(n=>!n.root&&!gSwept.has(n.id)&&!gReach.has(n.id));
+ $('#graphNote').className='sim-event'+(dead.length?' warn':'');
+ $('#graphNote').textContent=dead.length
+  ?`Mark xong: tìm thấy ${dead.length} object UNREACHABLE (${dead.map(n=>n.label).join(', ')}) → đủ điều kiện bị GC thu gom dù có thể vẫn trỏ nhau!`
+  :'Mark xong: mọi object hiện tại đều REACHABLE từ ít nhất một GC Root → GC không thể thu gom object nào.';
+ drawGraph();
+}
+
+function sweepGraph(){
+ if(!gTraced)traceGraph();
+ let n=0;
+ for(const node of gNodes){
+  if(!node.root&&!gSwept.has(node.id)&&!gReach.has(node.id)){gSwept.add(node.id);n++}
+ }
+ $('#graphNote').className='sim-event';
+ $('#graphNote').textContent=n?`Đã thu gom ${n} object unreachable khỏi Heap!`:'Không có object unreachable nào để thu gom.';
+ drawGraph();
+}
+
+function renderEdgeButtons(){
+ $('#edgeToggles').innerHTML=gEdges.map((e,i)=>`<button type="button" data-ei="${i}" aria-pressed="${!e.active}">${e.active?'✂ Cắt':'↩ Nối'} ${esc(e.from)}→${esc(e.to)} (${esc(e.lbl)})</button>`).join('');
+}
+$('#edgeToggles').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-ei]');if(!b)return;
+ const ed=gEdges[+b.dataset.ei];ed.active=!ed.active;gTraced=false;
+ renderEdgeButtons();drawGraph();
+});
+$('#btnTrace').addEventListener('click',traceGraph);
+$('#btnSweepGraph').addEventListener('click',sweepGraph);
+$('#btnResetGraph').addEventListener('click',()=>loadGraph(gScene));
+
+const gCv=$('#graphCanvas');
+function nodePos(n,W,H){return{x:Math.max(54,Math.min(W-54,n.x*W)),y:Math.max(36,Math.min(H-36,n.y*H))}}
+function drawGraph(){
+ const {g,W,H}=fit(gCv);
+ g.clearRect(0,0,W,H);
+ const byId=new Map(gNodes.map(n=>[n.id,n]));
+ // Vẽ cạnh
+ for(const e of gEdges){
+  const a=byId.get(e.from),b=byId.get(e.to);
+  if(!a||!b||gSwept.has(a.id)||gSwept.has(b.id))continue;
+  const pa=nodePos(a,W,H),pb=nodePos(b,W,H);
+  const dx=pb.x-pa.x,dy=pb.y-pa.y,dist=Math.hypot(dx,dy)||1;
+  // Lệch nhẹ nếu có cạnh ngược (A <-> B)
+  const hasRev=gEdges.some(x=>x.from===e.to&&x.to===e.from);
+  const off=hasRev?10:0;
+  const nx=-dy/dist*off,ny=dx/dist*off;
+  const rNode=26;
+  const sx=pa.x+dx/dist*rNode+nx,sy=pa.y+dy/dist*rNode+ny;
+  const ex=pb.x-dx/dist*rNode+nx,ey=pb.y-dy/dist*rNode+ny;
+  g.save();
+  g.strokeStyle=!e.active?color('dead'):(e.weak?color('violet'):(gTraced&&gReach.has(a.id)?color('green'):color('blue')));
+  g.lineWidth=e.active?2.2:1.5;
+  if(!e.active||e.weak)g.setLineDash([5,4]);
+  g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.stroke();
+  // Mũi tên
+  const ang=Math.atan2(ey-sy,ex-sx);
+  g.setLineDash([]);
+  g.fillStyle=g.strokeStyle;
+  g.beginPath();g.moveTo(ex,ey);g.lineTo(ex-9*Math.cos(ang-0.4),ey-9*Math.sin(ang-0.4));g.lineTo(ex-9*Math.cos(ang+0.4),ey-9*Math.sin(ang+0.4));g.closePath();g.fill();
+  // Nhãn cạnh
+  const mx=(sx+ex)/2,my=(sy+ey)/2;
+  g.fillStyle=color('card');g.fillRect(mx-24,my-9,48,16);
+  g.fillStyle=e.active?color('ink'):color('red');g.font='600 11px JetBrains Mono,monospace';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(e.active?e.lbl:'null',mx,my-1);
+  g.restore();
+ }
+ // Vẽ nút
+ for(const n of gNodes){
+  if(gSwept.has(n.id))continue;
+  const p=nodePos(n,W,H);
+  g.save();
+  const rw=W<440?(n.root?86:72):(n.root?108:88),rh=44;
+  let fill=color('card'),stroke=n.root?color('blue'):color('line');
+  if(gTraced&&!n.root){
+   stroke=gReach.has(n.id)?color('green'):color('red');
+   fill=gReach.has(n.id)?color('card'):color('panel');
+  }
+  g.fillStyle=fill;g.strokeStyle=stroke;g.lineWidth=n.root?2.5:2;
+  g.beginPath();g.roundRect(p.x-rw/2,p.y-rh/2,rw,rh,8);g.fill();g.stroke();
+  g.fillStyle=color('ink');g.font='700 12px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText(n.label,p.x,p.y-7);
+  g.fillStyle=gTraced&&!n.root?(gReach.has(n.id)?color('green'):color('red')):color('mute');
+  g.font='11px Inter,sans-serif';
+  const sub=gTraced&&!n.root?(gReach.has(n.id)?'REACHABLE':'ELIGIBLE FOR GC'):n.sub;
+  g.fillText(sub,p.x,p.y+10);
+  g.restore();
+ }
+}
+gCv.addEventListener('click',ev=>{
+ const rect=gCv.getBoundingClientRect();
+ const mx=ev.clientX-rect.left,my=ev.clientY-rect.top;
+ const byId=new Map(gNodes.map(n=>[n.id,n]));
+ let best=-1,bestD=24;
+ gEdges.forEach((e,i)=>{
+  const a=byId.get(e.from),b=byId.get(e.to);
+  if(!a||!b||gSwept.has(a.id)||gSwept.has(b.id))return;
+  const pa=nodePos(a,rect.width,rect.height),pb=nodePos(b,rect.width,rect.height);
+  const cx=(pa.x+pb.x)/2,cy=(pa.y+pb.y)/2;
+  const d=Math.hypot(mx-cx,my-cy);
+  if(d<bestD){bestD=d;best=i}
+ });
+ if(best>=0){gEdges[best].active=!gEdges[best].active;gTraced=false;renderEdgeButtons();drawGraph()}
+});
+
+/* ---------- 2B. 4 loại Reference & WeakHashMap ---------- */
+const refState={freeMB:256,idleSec:10,oomPressure:false,weakTrap:false,gcCount:0,strongAlive:true,softAlive:true,softReason:'Đang giữ',weakAlive:true,weakMapAlive:true,phantomQueued:false};
+const refRBox=$('#refRanges');
+const refFreeCtl=range(refRBox,{id:'r-free',label:'Heap trống (Free Heap)',min:0,max:512,step:16,value:256,fmt:v=>v+' MB',hint:'HotSpot LRU SoftRef = freeMB × 1000 ms',onInput:v=>{refState.freeMB=v;renderRefs()}});
+const refIdleCtl=range(refRBox,{id:'r-idle',label:'Thời gian chưa chạm SoftRef',min:0,max:600,step:10,value:10,fmt:v=>v+' s',onInput:v=>{refState.idleSec=v;renderRefs()}});
+
+function renderRefs(){
+ const limitSec=(refState.freeMB*MODEL.SOFT_LRU_MS_PER_MB.v)/1000;
+ $('#refSummary').textContent=`Chu kỳ GC đã chạy: ${refState.gcCount} · Ngưỡng LRU của SoftReference (HotSpot) = ${refState.freeMB} MB × 1000 ms = ${limitSec.toFixed(0)} giây (hiện chưa chạm: ${refState.idleSec} s)${refState.oomPressure?' · ⚠ Áp lực sắp OOM ĐANG BẬT':''}.`;
+ const cards=[
+  {title:'Strong Reference',cls:'alive',get:'User@1a2b (luôn còn)',desc:'Biến thông thường từ GC Root. GC không bao giờ thu gom chừng nào còn reachable.'},
+  {title:'SoftReference<byte[]>',cls:refState.softAlive?'alive':'cleared',get:refState.softAlive?'byte[4MB] (còn sống)':'null (đã bị clear)',desc:refState.softAlive?`Chưa quá hạn LRU (${refState.idleSec}s ≤ ${limitSec.toFixed(0)}s) và chưa sắp OOM.`:refState.softReason},
+  {title:'WeakReference<Meta>',cls:refState.weakAlive?'alive':'cleared',get:refState.weakAlive?'Meta@4c5d (chưa chạy GC)':'null (bị clear ngay)',desc:'Không giữ đối tượng sống qua chu kỳ GC kế tiếp.'},
+  {title:'WeakHashMap<Key, Val>',cls:refState.weakMapAlive?'alive':'cleared',get:`size = ${refState.weakMapAlive?1:0}`,desc:refState.weakTrap?'Bẫy đang bật: Value giữ strong ref ngược tới Key → Key không bao giờ bị GC → LEAK!':(refState.weakMapAlive?'Chưa chạy GC sau khi đặt key = null.':'Key bị GC → entry tự xoá khỏi map.')},
+  {title:'PhantomReference + Queue',cls:refState.phantomQueued?'queued':'alive',get:'get() = null (LUÔN null)',desc:refState.phantomQueued?'Đã đưa vào ReferenceQueue & tự clear (JDK 9+) → kích hoạt Cleaner giải phóng native resource!':'Chưa chạy GC. Dùng kết hợp ReferenceQueue (nền tảng của Cleaner API).'}
+ ];
+ $('#refGrid').innerHTML=cards.map(c=>`<div class="ref-card ${c.cls}"><span class="ref-badge">${esc(c.title)}</span><div><b>${esc(c.get)}</b></div><p class="hint" style="margin-top:6px">${esc(c.desc)}</p></div>`).join('');
+}
+$('#btnRefGC').addEventListener('click',()=>{
+ refState.gcCount++;
+ const limitSec=(refState.freeMB*MODEL.SOFT_LRU_MS_PER_MB.v)/1000;
+ if(refState.oomPressure){refState.softAlive=false;refState.softReason='Bị clear bắt buộc trước khi ném OutOfMemoryError!'}
+ else if(refState.idleSec>limitSec){refState.softAlive=false;refState.softReason=`Bị HotSpot clear sớm theo LRU (${refState.idleSec}s > ${limitSec.toFixed(0)}s) dù chưa OOM!`}
+ refState.weakAlive=false;
+ if(!refState.weakTrap)refState.weakMapAlive=false;
+ refState.phantomQueued=true;
+ renderRefs();
+});
+$('#btnRefPressure').addEventListener('click',e=>{
+ refState.oomPressure=!refState.oomPressure;
+ e.currentTarget.setAttribute('aria-pressed',refState.oomPressure);
+ renderRefs();
+});
+$('#btnWeakTrap').addEventListener('click',e=>{
+ refState.weakTrap=!refState.weakTrap;
+ e.currentTarget.setAttribute('aria-pressed',refState.weakTrap);
+ renderRefs();
+});
+$('#btnRefReset').addEventListener('click',()=>{
+ Object.assign(refState,{gcCount:0,strongAlive:true,softAlive:true,softReason:'Đang giữ',weakAlive:true,weakMapAlive:true,phantomQueued:false});
+ renderRefs();
+});
+
+/* ---------- 2C. Stepper 5 bước bên trong new ---------- */
+const NEW_STEPS=[
+ {n:1,t:'Class Loading Check',bc:'new #7 (kiểm tra)',mem:'Class Person chưa load → ClassLoader nạp metadata vào Metaspace + tạo Class mirror trên Heap.',warn:false},
+ {n:2,t:'Allocate trên Heap',bc:'new #7 (TLAB)',mem:'Cấp phát 24 byte trong TLAB của thread (bump pointer, không cần lock Eden). Dữ liệu trong vùng nhớ chưa khởi tạo.',warn:true},
+ {n:3,t:'Zero Initialization',bc:'(nội bộ JVM)',mem:'Gán giá trị mặc định: name = null, age = 0. ⚠ Nếu để lọt tham chiếu sang thread khác lúc này sẽ thấy object chưa hoàn chỉnh!',warn:true},
+ {n:4,t:'Set Object Header',bc:'(nội bộ JVM)',mem:'Ghi Mark Word (hash chưa tính, GC age = 0, lock state unlocked) và Klass Pointer (4 byte compressed) trỏ tới Person metadata.',warn:true},
+ {n:5,t:'Call <init> Constructor',bc:'invokespecial <init>',mem:'Chạy thân constructor: this.name = "An", this.age = 25. Gán tham chiếu vào biến cục bộ p (astore_1). Object đã hoàn chỉnh!',warn:false}
+];
+let newStepIdx=0;
+function renderNewSteps(){
+ const cur=NEW_STEPS[newStepIdx];
+ $('#newSteps').innerHTML=NEW_STEPS.map((s,i)=>`<div class="step-item ${i===newStepIdx?(s.warn?'warn':'on'):''}" data-ns="${i}" style="cursor:pointer"><b>Bước ${s.n}: ${esc(s.t)}</b><div class="hint">${esc(s.bc)}</div></div>`).join('');
+ const fields=newStepIdx<2?'[chưa cấp phát / rác cũ]':(newStepIdx<4?'name = null, age = 0 (mặc định)':(newStepIdx===4?'name = "An", age = 25 (HOÀN CHỈNH)':'name = null, age = 0'));
+ const header=newStepIdx<3?'[chưa gắn Header]':'MarkWord(age=0) | Klass→Person';
+ $('#newMem').innerHTML=`<div><b>Trạng thái bước ${cur.n}/5</b><br>${esc(cur.mem)}</div><div><b>Object trên Heap (Eden/TLAB)</b><br>Header: ${esc(header)}<br>Fields: ${esc(fields)}</div>`;
+}
+$('#newSteps').addEventListener('click',e=>{const it=e.target.closest('[data-ns]');if(it){newStepIdx=+it.dataset.ns;renderNewSteps()}});
+$('#btnNewPrev').addEventListener('click',()=>{newStepIdx=Math.max(0,newStepIdx-1);renderNewSteps()});
+$('#btnNewNext').addEventListener('click',()=>{newStepIdx=Math.min(NEW_STEPS.length-1,newStepIdx+1);renderNewSteps()});
+
+/* ---------- 2D. Bộ chọn GC Collector ---------- */
+const pickState={cpu:'4',heap:'4g',goal:'general',jdk:'17'};
+function renderCollectorPicker(){
+ const box=$('#collectorControls');
+ box.innerHTML=`
+  <div><label><b>CPU container</b></label><select id="pk-cpu"><option value="1">1 vCPU (nhỏ)</option><option value="4" selected>≥ 2 vCPU (server)</option></select></div>
+  <div><label><b>Kích thước Heap</b></label><select id="pk-heap"><option value="64m">&lt; 100 MB (tiny)</option><option value="4g" selected>1 – 32 GB</option><option value="128g">&gt; 64 GB (rất lớn)</option></select></div>
+  <div><label><b>Ưu tiên chính</b></label><select id="pk-goal"><option value="general" selected>Cân bằng (API chung)</option><option value="latency">Ultra-low latency (&lt; 1–10 ms)</option><option value="throughput">Throughput tối đa (Batch)</option></select></div>
+  <div><label><b>Phiên bản JDK</b></label><select id="pk-jdk"><option value="17" selected>Java 17 (LTS)</option><option value="21">Java 21+ (LTS)</option></select></div>`;
+ box.addEventListener('change',()=>{
+  pickState.cpu=$('#pk-cpu').value;pickState.heap=$('#pk-heap').value;
+  pickState.goal=$('#pk-goal').value;pickState.jdk=$('#pk-jdk').value;
+  updateCollectorResult();
+ });
+ updateCollectorResult();
+}
+function updateCollectorResult(){
+ let title='',flag='',reason='',warn=false;
+ if(pickState.heap==='64m'||pickState.cpu==='1'){
+  title='Serial GC';flag='-XX:+UseSerialGC';warn=pickState.cpu==='1'&&pickState.heap!=='64m';
+  reason=pickState.cpu==='1'
+   ?'⚠ Lưu ý ergonomics: container 1 vCPU không đạt chuẩn server-class (≥ 2 CPU và ≥ ~1792 MB RAM), nên JVM sẽ TỰ CHỌN SerialGC nếu không truyền cờ! Với 1 CPU, overhead đa luồng của G1/ZGC cũng không có lợi.'
+   :'Heap nhỏ (< 100 MB), footprint cực thấp, đơn giản và ít overhead nhất.';
+ }else if(pickState.goal==='latency'||pickState.heap==='128g'){
+  title=pickState.jdk==='21'?'Generational ZGC (hoặc Shenandoah)':'ZGC (hoặc Shenandoah trên OpenJDK)';
+  flag=pickState.jdk==='21'?'-XX:+UseZGC -XX:+ZGenerational':'-XX:+UseZGC';
+  reason=pickState.jdk==='21'
+   ?'JDK 21 hỗ trợ Generational ZGC (JEP 439, mặc định từ JDK 23) giúp giảm Allocation Stall và tốn ít CPU hơn bản đơn thế hệ. Pause < 1 ms nhờ Colored Pointers + Load/Store Barriers; vẫn cần headroom heap ~2× live set.'
+   :'ZGC trên JDK 17 (đơn thế hệ, production từ JDK 15) giữ pause < 1 ms nhờ Colored Pointers + Load Barrier. Lưu ý cấp headroom heap 2–3× live set để tránh Allocation Stall; chấp nhận tốn thêm ~5–15% CPU.';
+ }else if(pickState.goal==='throughput'){
+  title='Parallel GC';flag='-XX:+UseParallelGC';
+  reason='Tối ưu throughput cho tác vụ batch/offline bằng Copying + Mark-Compact đa luồng. Chấp nhận STW pause dài hơn để đổi lấy tổng thời gian xử lý ngắn nhất.';
+ }else{
+  title='G1 GC (mặc định)';flag='-XX:+UseG1GC -XX:MaxGCPauseMillis=200';
+  reason='Lựa chọn cân bằng nhất cho ~80% dịch vụ API/microservice: dùng RSet + Write Barrier để Young GC nhanh, Adaptive IHOP tự điều chỉnh thời điểm concurrent mark. Chỉ đổi sang ZGC sau khi đo thấy GC pause phá vỡ SLA.';
+ }
+ const el=$('#collectorResult');
+ el.className='pick-res'+(warn?' warn':'');
+ el.innerHTML=`<b>Khuyến nghị: ${esc(title)}</b> · <code>${esc(flag)}</code><p style="margin-top:6px">${esc(reason)}</p>`;
+}
+
+/* ==================== 3. HÀM KIỂM TRA THỬ THÁCH ==================== */
+const CHECKS={
+ checkNoPrematurePromo:()=>{
+  if(P.algo!=='generational')return{ok:false,msg:'Hãy chọn chế độ Copying (Gen) trước.'};
+  if(P.allocRate<80)return{ok:false,msg:`Allocation Rate đang là ${P.allocRate} MB/s (cần ≥ 80 MB/s).`};
+  if(P.infantPct>85)return{ok:false,msg:`Tỷ lệ chết trẻ đang là ${P.infantPct}% (cần ≤ 85% để có đủ object sống trung hạn).`};
+  if(S.t<15)return{ok:false,msg:`Mới chạy ${fmt(S.t,1)} s — để mô phỏng chạy ít nhất 15 giây (có thể bật 2× hoặc 5×).`};
+  const {promoMBs}=calcRates();
+  if(S.fullGCs>0)return{ok:false,msg:`Đã xảy ra ${S.fullGCs} lần Full GC. Bấm "Chạy lại" sau khi chỉnh Survivor/Threshold lớn hơn.`};
+  if(S.effThreshold<4)return{ok:false,msg:`Tenuring Threshold hiệu dụng đang là ${S.effThreshold} (cần ≥ 4). Hãy tăng kích thước Survivor.`};
+  if(promoMBs>=5)return{ok:false,msg:`Promotion Rate đang là ${fmt(promoMBs,1)} MB/s (cần < 5 MB/s).`};
+  return{ok:true,msg:`Threshold hiệu dụng = ${S.effThreshold}/${P.maxTenuring}, Promotion Rate = ${fmt(promoMBs,1)} MB/s, 0 Full GC sau ${fmt(S.t,1)} s.`};
+ },
+ checkFragAndFix:()=>{
+  if(P.largeObjMB<8)return{ok:false,msg:`Mảng lớn định kỳ đang là ${P.largeObjMB} MB (cần ≥ 8 MB).`};
+  if(P.allocRate<60)return{ok:false,msg:`Allocation Rate đang là ${P.allocRate} MB/s (cần ≥ 60 MB/s).`};
+  if(P.infantPct>85)return{ok:false,msg:`Tỷ lệ chết trẻ đang là ${P.infantPct}% (cần ≤ 85%).`};
+  if(S.t<12)return{ok:false,msg:`Mới chạy ${fmt(S.t,1)} s — cần chạy liên tục ít nhất 12 giây.`};
+  if(P.algo==='sweep')return{ok:false,msg:'Đang ở Mark-Sweep (dễ phân mảnh). Hãy chuyển sang Copying (Gen) hoặc Mark-Compact và chạy lại.'};
+  if(S.fragFails>0)return{ok:false,msg:`Vẫn có ${S.fragFails} lần lỗi phân mảnh.`};
+  if(S.fullGCs>0)return{ok:false,msg:`Đang có ${S.fullGCs} lần Full GC/Compact nặng. Chuyển sang Copying (Gen) với Survivor đủ rộng để tránh Full GC.`};
+  return{ok:true,msg:`0 lỗi phân mảnh và 0 Full GC sau ${fmt(S.t,1)} s với mảng lớn ${P.largeObjMB} MB.`};
+ },
+ checkPauseBudget:()=>{
+  if(P.algo!=='generational')return{ok:false,msg:'Hãy chọn chế độ Copying (Gen).'};
+  if(P.allocRate<100)return{ok:false,msg:`Allocation Rate đang là ${P.allocRate} MB/s (cần ≥ 100 MB/s).`};
+  if(P.leakRate>0)return{ok:false,msg:'Đặt Tốc độ leak = 0 MB/s.'};
+  if(S.t<15||S.youngGCs<10)return{ok:false,msg:`Mới chạy ${fmt(S.t,1)} s (${S.youngGCs} Young GC) — cần ≥ 15 s và ≥ 10 Young GC.`};
+  if(S.fullGCs>0)return{ok:false,msg:`Đã xảy ra ${S.fullGCs} lần Full GC — hãy tăng Survivor rồi bấm Chạy lại.`};
+  const p99=quantile(S.pauses.map(x=>x.ms),0.99);
+  if(!(p99<20))return{ok:false,msg:`P99 GC Pause đang là ${fmtMs(p99)} (cần < 20 ms). Tăng Tỷ lệ chết trẻ để giảm live bytes copy mỗi chu kỳ.`};
+  return{ok:true,msg:`P99 GC Pause = ${fmtMs(p99)} (< 20 ms), ${S.youngGCs} Young GC, 0 Full GC ở tải ${P.allocRate} MB/s.`};
+ }
+};
+
+/* ==================== KHỞI CHẠY ==================== */
+reset();
+loadGraph('island');
+renderRefs();
+renderNewSteps();
+renderCollectorPicker();
+
+const L=loop({step,draw:drawGC,dt:MODEL.TICK.v});
+transport(L,{reset});
+setInterval(()=>{if(S)readouts()},250);
+onResize(gcCv,drawGC);onTheme(drawGC);
+onResize(gCv,drawGraph);onTheme(drawGraph);
+start({MODEL,PRESETS,CHECKS,applyPreset});
+}
+</script>
+</body>
+</html>

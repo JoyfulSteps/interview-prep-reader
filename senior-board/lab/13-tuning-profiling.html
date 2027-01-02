@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuning & profiling — Lab W01-L13</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* ================= KHUNG CHUNG — KHÔNG SỬA PHẦN NÀY =================
+   Giao diện chung cho mọi lab của khoá học. Lab chỉ thêm CSS riêng ở cuối thẻ style.
+   Màu: dùng các biến bên dưới. Muốn thêm màu riêng: khai báo biến mới trong :root ở phần CSS riêng. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9edf0,#131619);--panel:light-dark(#dde3e8,#1b1f23);--card:light-dark(#ffffff,#1f2428);
+--ink:light-dark(#0f1316,#e8ecef);--mute:light-dark(#4d5761,#9ba6af);--line:light-dark(#bcc4cb,#333b42);
+--red:light-dark(#d4231a,#ff5a4e);--blue:light-dark(#1f62c7,#6aa8ff);--green:light-dark(#1d8048,#4cc983);
+--amber:light-dark(#a86200,#ffb347);--violet:light-dark(#6a42c2,#b096f7);
+--term:#0f1215;--termink:#d6dde3;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:'Inter Tight',Inter,system-ui,sans-serif;line-height:1.12;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,46px)}h2{font-size:clamp(22px,2.8vw,30px);margin-bottom:6px}h3{font-size:18px}h4{font-size:15px;margin:14px 0 6px}
+p{margin:.45em 0;max-width:72ch}a{color:var(--blue)}
+code,pre{font-family:var(--mono)}code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header.top{background:var(--panel);border-bottom:1px solid var(--line)}
+header.top .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px 32px;align-items:end}
+.goal{color:var(--mute);font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipx{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.progress{font-size:14px;color:var(--mute)}.progress b{color:var(--ink)}
+.simnote{font-size:13px;color:var(--mute)}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--ink);display:flex;gap:2px;overflow-x:auto;padding:0 max(4vw,16px);scrollbar-width:none}
+nav.tabs a{flex:none;color:var(--bg);text-decoration:none;padding:12px 14px;font-weight:600;font-size:15px;border-bottom:3px solid transparent;min-height:44px}
+nav.tabs a.on{border-color:var(--red)}nav.tabs a.home{opacity:.75}
+nav.tabs a:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.view{display:none}.view.on{display:block}
+.lab{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stack>*+*{margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.ctrl .row{margin:12px 0}
+.ctrl label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.ctrl output{font-family:var(--mono);font-weight:400;white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 0}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.fig{position:relative;min-height:300px}.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:12px}
+.tile{background:var(--panel);border-radius:8px;padding:8px 12px}
+.tile small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.tile b{font:700 clamp(20px,2.3vw,26px)/1.2 'Inter Tight',sans-serif;white-space:nowrap}
+.tile.bad b{color:var(--red)}
+pre.term{background:var(--term);color:var(--termink);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;overflow:auto;margin:0;white-space:pre}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.pq,.ch,.iq{border-top:1px solid var(--line);padding:14px 0}.pq:first-child,.ch:first-child,.iq:first-child{border-top:0}
+.sc{color:var(--mute);font-size:15px;margin:0 0 4px}
+.opts{display:grid;gap:6px;margin-top:8px}
+.opt{text-align:left;font-weight:500;padding:9px 12px;height:auto;line-height:1.4}
+.opt.pick{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.opt.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.opt.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.why{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:8px}
+.verdict{font-weight:700}.verdict.ok{color:var(--green)}.verdict.no{color:var(--red)}
+.alert{background:color-mix(in srgb,var(--red) 14%,var(--card));border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-weight:600}
+.alert span{display:block;font-size:12px;color:var(--red);letter-spacing:.02em}
+.inc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tools button small{font-weight:400;color:var(--mute);margin-left:6px}
+.tools button.used{border-style:dashed;opacity:.7}
+.journal{max-height:520px;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+.journal .cmd{color:#7cb8ff}.journal .warn{color:#ffab5e}
+.score{font:700 22px 'Inter Tight',sans-serif}
+.aline{font:13px/1.9 var(--mono);overflow-wrap:anywhere;background:var(--term);color:var(--termink);padding:2px 10px}
+.aline:first-child{border-radius:8px 8px 0 0;padding-top:8px}.aline:last-child{border-radius:0 0 8px 8px;padding-bottom:8px}
+.tok.has{cursor:pointer;border-bottom:1px dashed #7cb8ff;border-radius:3px}
+.tok.has:hover,.tok.sel{background:#2a3a55}
+.explain{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
+.ids{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}.ids span{font:12px var(--mono);color:var(--mute)}
+.rate button{min-height:36px;font-size:14px;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.done-mark{color:var(--green);font-weight:700}
+.labErr{background:#d4231a;color:#fff;padding:10px 16px;font:14px var(--mono);white-space:pre-wrap}
+@media(max-width:900px){.lab,.inc,header.top .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}pre.term{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* ================= HẾT KHUNG CHUNG ================= */
+
+/* ================= CSS RIÊNG CỦA LAB ================= */
+:root{
+--eden:light-dark(#2b9659,#45c27c);
+--surv:light-dark(#d99a00,#f2b632);
+--old:light-dark(#3b4754,#9fb0bf);
+--hum:light-dark(#6a42c2,#b096f7);
+--free:light-dark(#eef1f3,#242a2f);
+--orange:light-dark(#d96600,#ff9b45);
+}
+.jumpbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px;align-items:center}
+.jumpbar span{font-size:13px;font-weight:600;color:var(--mute);margin-right:4px}
+.jumpbar a{text-decoration:none;font-size:14px;font-weight:600;padding:6px 11px;border-radius:99px;background:var(--panel);color:var(--ink);border:1px solid var(--line);min-height:36px;display:inline-flex;align-items:center}
+.jumpbar a:hover{border-color:var(--ink)}
+.gridwrap{position:relative}
+#grid{display:block;width:100%;border-radius:6px}
+.stw-ov{position:absolute;inset:0;display:none;place-items:center;text-align:center;background:color-mix(in srgb,var(--red) 82%,transparent);color:#fff;border-radius:6px;padding:16px;pointer-events:none;z-index:2}
+.stw-ov.on{display:grid}
+.stw-ov.soft{background:color-mix(in srgb,var(--ink) 74%,transparent)}
+.stw-ov b{font:700 22px 'Inter Tight',sans-serif;display:block;margin-bottom:4px}
+.stw-ov span{font-size:14px}
+.oom-ov{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:color-mix(in srgb,var(--red) 92%,transparent);color:#fff;border-radius:6px;padding:18px;z-index:3}
+.oom-ov[hidden]{display:none}
+.oom-ov b{font:700 22px 'Inter Tight',sans-serif;display:block;margin-bottom:6px}
+.oom-ov code{color:#0f1316;background:#fff}
+.meter{position:relative;height:14px;background:var(--free);border-radius:4px;overflow:hidden;margin:6px 0 2px;border:1px solid var(--line)}
+.meter>span{position:absolute;inset:0 auto 0 0;background:var(--old)}
+.meter>em{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.mlabel{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);gap:8px;flex-wrap:wrap}
+.phase{margin-top:10px;padding:9px 12px;border-left:4px solid var(--ink);background:var(--panel);border-radius:0 6px 6px 0;font-size:14px;min-height:44px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.charts2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:12px}
+.charts2 .fig{min-height:220px}
+.story{background:var(--panel);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}
+.story b{font-family:'Inter Tight',sans-serif}
+.diag-list{display:grid;gap:8px;margin-top:8px}
+.diag-item{padding:10px 12px;border-radius:8px;background:var(--panel);border-left:4px solid var(--mute);font-size:14px}
+.diag-item.bad{border-color:var(--red)}.diag-item.warn{border-color:var(--amber)}.diag-item.ok{border-color:var(--green)}
+.diag-item b{display:block;margin-bottom:2px}
+.diag-item p{margin:0;max-width:none;color:var(--mute)}
+.cmdbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-top:10px}
+.cmdbox pre.term{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px}
+.logbox{height:290px;font-size:12.5px}
+.logbox .young{color:#7fd6a0}.logbox .mixed{color:#f2c45a}.logbox .cs{color:#7cb8ff}.logbox .remark{color:#a9b4bf}
+.logbox .full,.logbox .err{color:#ff6b61;font-weight:600}.logbox .zgc{color:#7cb8ff}.logbox .stall,.logbox .warn{color:#ffab5e}
+.logbox .info{color:#8d99a5}.logbox .note{color:#9aa5af;font-style:italic}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:flex-start;gap:8px;font-weight:600;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;margin-top:2px;accent-color:var(--red);flex:none}
+.lanes text{font:12px Inter,sans-serif;fill:var(--ink)}
+.flame{position:relative;width:100%;margin-top:10px}
+.fr{position:absolute;height:22px;border-radius:2px;overflow:hidden;cursor:pointer;border:1px solid #0003;color:#111;font:12px/20px var(--mono);padding:0 4px;white-space:nowrap;text-overflow:ellipsis}
+.fr:hover,.fr:focus-visible{filter:brightness(1.1);outline:2px solid var(--ink)}
+.finfo{font:13px/1.4 var(--mono);min-height:40px;background:var(--panel);border-radius:6px;padding:8px 10px;margin-top:10px}
+.bars .b{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bars .b>span:first-child{font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .track{height:10px;background:var(--free);border-radius:3px;overflow:hidden}.bars .track i{display:block;height:100%;background:var(--red)}
+.bars .b>span:last-child{text-align:right;font-family:var(--mono)}
+.stackbar{position:relative;height:52px;display:flex;border-radius:6px;overflow:visible;background:var(--free);border:1px solid var(--line);margin:26px 0 8px}
+.stackbar>div{height:100%;border-right:1px solid var(--card)}
+.limit{position:absolute;top:-22px;bottom:-6px;width:0;border-left:3px dashed var(--red)}
+.limit span{position:absolute;top:0;left:6px;font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+.limit.flip span{left:auto;right:6px}
+.mverdict{font:700 clamp(22px,2.8vw,30px)/1.1 'Inter Tight',sans-serif;margin:6px 0}
+.mverdict.bad{color:var(--red)}.mverdict.warn{color:var(--orange)}.mverdict.ok{color:var(--green)}
+.tool-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.tool-pane{display:none}.tool-pane.on{display:block}
+.fb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0}
+.fb-box{background:var(--panel);border-radius:8px;padding:10px 12px;display:grid;gap:8px;align-content:start}
+.fb-box h4{margin:0}
+.num-in{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+textarea.logta{width:100%;min-height:140px;font:13px/1.5 var(--mono);border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;color:#fff}
+.lx .g{color:var(--blue)}.lx .k{font-weight:700}.lx .c{color:var(--hum)}.lx .h{color:var(--eden)}.lx .p{color:var(--red);font-weight:700}
+td.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+@media(max-width:900px){.two,.charts2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.cmdbox{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+ <div>
+  <h1 id="labTitle"></h1>
+  <p class="goal" id="labGoal"></p>
+  <div class="chips" id="labChips"></div>
+ </div>
+ <div>
+  <p class="progress" id="labProgress"></p>
+  <p class="simnote">Số liệu trong mô phỏng đến từ mô hình đơn giản hoá (xem tab Ghi chú → Giả định), dùng để thấy xu hướng và quan hệ nhân quả, không phải benchmark.</p>
+ </div>
+</div></header>
+
+<nav class="tabs" data-lab="nav" aria-label="Các phần của lab">
+ 
+ <a href="#hoc">Mô phỏng</a><a href="#dieutra">Ca trực</a><a href="#doc">Đọc log thật</a><a href="#thuthach">Thử thách</a><a href="#phongvan">Phỏng vấn</a><a href="#ghichu">Ghi chú</a>
+</nav>
+
+<main>
+<!-- ============ MÔ PHỎNG + DỰ ĐOÁN ============ -->
+<section class="view" id="v-hoc" data-lab="sim">
+ <div class="band"><div class="wrap stack">
+  <div class="jumpbar" aria-label="Nhảy nhanh tới từng mô phỏng">
+   <span>Nhảy nhanh:</span>
+   <a href="#sec-heap">Heap &amp; GC</a>
+   <a href="#sec-safepoint">Safepoint</a>
+   <a href="#sec-profiler">Flame graph</a>
+   <a href="#sec-memory">Bộ nhớ container</a>
+   <a href="#sec-jit">JIT warmup</a>
+   <a href="#sec-tools">Công cụ tuning</a>
+   <a href="#sec-predict">Dự đoán</a>
+   <button type="button" id="themeBtn" style="margin-left:auto;min-height:36px;padding:4px 12px;font-size:13px">Giao diện: Tối / Sáng</button>
+  </div>
+
+  <!-- 1. HEAP & GC -->
+  <div class="lab" id="sec-heap">
+   <div class="card" id="stage">
+    <div class="bar">
+     <h2 id="stageTitle">G1 heap</h2>
+     <div class="btns"><button class="pri" id="btnPlay">Tạm dừng</button><button id="btnReset">Chạy lại</button></div>
+    </div>
+    <div class="gridwrap">
+     <canvas id="grid" aria-label="Lưới region của heap JVM"></canvas>
+     <div id="stwOv" class="stw-ov" aria-live="polite"><div><b id="stwTitle">STOP THE WORLD</b><span id="stwSub"></span></div></div>
+     <div id="oomOv" class="oom-ov" hidden><div><b>java.lang.OutOfMemoryError: Java heap space</b>Full GC không thu hồi đủ chỗ. Với <code>-XX:+ExitOnOutOfMemoryError</code> JVM thoát để K8s restart pod. Bấm “Chạy lại”.</div></div>
+    </div>
+    <div class="legend" id="heapLegend"></div>
+    <div class="mlabel"><span id="mName">Old + Humongous chiếm heap</span><span id="mVal">0%</span></div>
+    <div class="meter"><span id="mBar"></span><em id="mIhop"></em></div>
+    <div class="mlabel"><span id="mNote">Vạch đỏ = IHOP</span><span id="simT">t = 0.0 s</span></div>
+    <div class="phase" id="phase"></div>
+    <div class="charts2">
+     <div>
+      <h4>Heap theo thời gian (60 giây gần nhất)</h4>
+      <div class="fig"><canvas id="hc" aria-label="Biểu đồ răng cưa heap theo thời gian"></canvas></div>
+     </div>
+     <div>
+      <h4>Pause theo thời gian (60 giây, thang log)</h4>
+      <div class="fig"><canvas id="pc" aria-label="Biểu đồ pause GC theo thời gian"></canvas></div>
+     </div>
+    </div>
+    <div class="legend" id="pauseLegend"></div>
+    <div class="tiles" id="readouts"></div>
+   </div>
+
+   <aside class="card ctrl" id="controls">
+    <h3>Kịch bản (chỉ gồm tham số đầu vào)</h3>
+    <div class="btns" id="presetBar" style="margin-top:8px"></div>
+    <div class="story" id="story"></div>
+    <div class="row"><label>Garbage Collector</label><div class="btns" id="gcSeg" style="margin-top:6px"></div></div>
+    <div class="row grid2">
+     <div>
+      <label for="heapSel">-Xmx (= -Xms)</label>
+      <select id="heapSel"><option value="512">512 MB</option><option value="1024">1 GB</option><option value="2048">2 GB</option><option value="4096">4 GB</option><option value="8192">8 GB</option></select>
+     </div>
+     <div>
+      <label for="regSel" id="regLbl">G1HeapRegionSize</label>
+      <select id="regSel"><option value="1">1 MB</option><option value="2">2 MB</option><option value="4">4 MB</option><option value="8">8 MB</option><option value="16">16 MB</option><option value="32">32 MB</option></select>
+     </div>
+    </div>
+    <p class="hint" id="regHint"></p>
+    <div id="ranges"></div>
+    <div class="row"><label>Tốc độ mô phỏng</label><div class="btns" id="speedSeg" style="margin-top:6px"></div></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="stwChk" checked><span>Hiện lớp phủ STOP THE WORLD (dừng màn hình tỷ lệ theo pause, tối đa 5 s)</span></label></div>
+   </aside>
+  </div>
+
+  <!-- Senior đọc tình hình + GC log trực tiếp + dòng lệnh -->
+  <div class="two">
+   <div class="card">
+    <h3>Senior đọc tình hình</h3>
+    <p class="hint">Chẩn đoán tự sinh từ trạng thái mô phỏng hiện tại — đổi 1 flag mỗi lần để thấy tác động.</p>
+    <div class="diag-list" id="seniorDiag"></div>
+    <h4>Dòng lệnh Java ứng với tham số hiện tại</h4>
+    <div class="cmdbox">
+     <pre class="term" id="liveCmd"></pre>
+     <button type="button" id="copyLiveCmd">Copy</button>
+    </div>
+   </div>
+   <div class="card">
+    <div class="bar"><h3>GC log trực tiếp <code>-Xlog:gc*</code></h3><span class="hint">Định dạng Unified Logging JDK 17</span></div>
+    <pre class="term logbox" id="gcLog" tabindex="0"></pre>
+   </div>
+  </div>
+
+  <!-- 2. SAFEPOINT -->
+  <div class="card" id="sec-safepoint">
+   <div class="bar">
+    <div><h2>Safepoint: vì sao GC log ghi 12 ms mà app đứng 150 ms?</h2><p class="hint">Độ dừng app thật = TTSP (<code>Reaching safepoint</code>) + thời gian GC (<code>At safepoint</code>). Thread chậm nhất quyết định TTSP.</p></div>
+    <button class="pri" id="spGo">Yêu cầu safepoint</button>
+   </div>
+   <div class="lab">
+    <div>
+     <svg id="spSvg" class="lanes" width="100%" height="310" role="img" aria-label="6 thread tiến tới safepoint"></svg>
+     <div class="tiles" id="spTiles"></div>
+     <pre class="term" id="spLog" style="margin-top:10px;white-space:pre-wrap"></pre>
+    </div>
+    <aside class="ctrl">
+     <h3>Điều kiện của 6 thread</h3>
+     <div class="row"><label class="chk"><input type="checkbox" id="spLoop" checked><span>Tắt loop strip mining (counted loop dài không poll)</span></label><p class="hint">Giả lập vòng <code>for(int i…)</code> không có safepoint poll (JDK cũ hoặc <code>-XX:-UseCountedLoopSafepoints</code>), tương tự <code>System.arraycopy</code> mảng rất lớn.</p></div>
+     <div class="row"><label class="chk"><input type="checkbox" id="spTouch"><span>Chưa bật <code>-XX:+AlwaysPreTouch</code> (page fault)</span></label><p class="hint">Thread chạm trang heap lần đầu nên OS phải cấp trang vật lý.</p></div>
+     <div class="row"><label class="chk"><input type="checkbox" id="spCfs"><span>Container bị CFS CPU throttle</span></label><p class="hint">Pod hết CPU quota trong chu kỳ 100 ms → kernel cho thread ngủ.</p></div>
+     <div id="spWorkBox"></div>
+     <div class="story"><b>Lưu ý đính chính:</b> thread đang ở <b>native/JNI</b> (<code>_thread_in_native</code>) đã được JVM coi là <i>an toàn</i> nên không kéo dài TTSP — nó chỉ bị chặn khi quay lại Java.</div>
+    </aside>
+   </div>
+  </div>
+
+  <!-- 3. FLAME GRAPH -->
+  <div class="card" id="sec-profiler">
+   <div class="bar">
+    <div><h2 id="flTitle">Flame graph CPU</h2><p class="hint">Gốc ở dưới (kiểu cổ điển Brendan Gregg / async-profiler). Bấm vào một khối để phóng to; <b>độ rộng = tỷ lệ mẫu</b> (không phải timeline).</p></div>
+    <button id="flReset">← Toàn bộ</button>
+   </div>
+   <div class="lab">
+    <div>
+     <div class="flame" id="flame"></div>
+     <div class="finfo" id="flInfo">Rê chuột hoặc chạm vào một khối để xem tổng % và self time.</div>
+     <h4 style="margin-top:14px">Top method theo self time (mặt phẳng rộng nhất)</h4>
+     <div class="bars" id="flTop"></div>
+    </div>
+    <aside class="ctrl">
+     <h3>Cấu hình lấy mẫu</h3>
+     <div class="row"><label>Loại profile</label><div class="btns" id="flMode" style="margin-top:6px"></div></div>
+     <div class="row"><label>Profiler</label><div class="btns" id="flBias" style="margin-top:6px"></div><p class="hint">VisualVM sampler / jstack chỉ lấy mẫu ở safepoint → bị <b>safepoint bias</b>.</p></div>
+     <div class="row"><label>Phiên bản ứng dụng</label><div class="btns" id="flVer" style="margin-top:6px"></div></div>
+     <div class="story" id="flStory"></div>
+    </aside>
+   </div>
+  </div>
+
+  <!-- 4. BỘ NHỚ CONTAINER -->
+  <div class="card" id="sec-memory">
+   <div class="bar"><div><h2>Bộ nhớ container &amp; bẫy OOMKilled (exit 137)</h2><p class="hint">Cgroup limit giới hạn toàn bộ <b>RSS</b> của tiến trình JVM (Heap + Thread stacks committed + Metaspace + Code Cache + GC + Direct + Internal).</p></div></div>
+   <div class="lab">
+    <div>
+     <div class="stackbar" id="sbar"></div>
+     <div class="mverdict" id="mVerdict"></div>
+     <p id="mVtext"></p>
+     <div class="scroll"><table id="mTable"><thead><tr><th>Vùng nhớ</th><th>Cách tính</th><th style="text-align:right">MiB</th></tr></thead><tbody></tbody></table></div>
+     <h4><code>jcmd &lt;pid&gt; VM.native_memory summary</code> (mô phỏng chuẩn JDK 17)</h4>
+     <pre class="term" id="nmtOut"></pre>
+    </div>
+    <aside class="ctrl">
+     <h3>Kịch bản container</h3>
+     <div class="btns" id="mPresets" style="margin-top:8px"></div>
+     <div class="row"><label>Cách đặt heap</label><div class="btns" id="mMode" style="margin-top:6px"></div></div>
+     <div id="mRanges"></div>
+    </aside>
+   </div>
+  </div>
+
+  <!-- 5. JIT WARMUP & CODE CACHE -->
+  <div class="card" id="sec-jit">
+   <div class="bar"><div><h2>JIT Warmup &amp; Code Cache</h2><p class="hint">Hiệu năng tương đối theo thời gian: Interpreter → C1 (biên dịch nhanh) → C2 (tối ưu sâu). JIT chỉ biên dịch method <b>được gọi nhiều lần</b>.</p></div></div>
+   <div class="lab">
+    <div>
+     <div class="fig" style="min-height:280px"><canvas id="jc" aria-label="Biểu đồ hiệu năng JIT warmup theo thời gian"></canvas></div>
+     <div class="tiles" id="jTiles"></div>
+    </div>
+    <aside class="ctrl">
+     <h3>Cấu hình khởi động</h3>
+     <div id="jRanges"></div>
+     <div class="row"><label class="chk"><input type="checkbox" id="jWarm"><span>Gửi synthetic warmup request trước khi pod Ready</span></label></div>
+     <div class="row"><label class="chk"><input type="checkbox" id="jTier" checked><span>Tiered compilation (<code>-XX:+TieredCompilation</code>, mặc định bật)</span></label></div>
+     <div class="story"><b>Điểm mấu chốt:</b> Chỉ đặt <code>readinessProbe.initialDelaySeconds=60</code> mà không có traffic thì JVM vẫn nguội. Khi Code Cache đầy (<code>CodeCache is full. Compiler has been disabled.</code>), JIT ngừng biên dịch method <i>mới</i>; code đã biên dịch vẫn chạy native.</div>
+    </aside>
+   </div>
+  </div>
+
+  <!-- 6. CÔNG CỤ TUNING & PROFILING -->
+  <div class="card" id="sec-tools">
+   <h2>Công cụ tính toán, dựng flag &amp; tra cứu nhanh</h2>
+   <p class="hint">Tổng hợp thực hành từ S05 (§2, §4.1–4.4, §5.2, §5.4) và F07 (§2.6, §6).</p>
+   <div class="tool-tabs" id="toolTabs" role="tablist">
+    <button type="button" data-tp="sizing" aria-pressed="true">1. Máy tính Heap Sizing</button>
+    <button type="button" data-tp="flags" aria-pressed="false">2. Flags Builder &amp; Anti-pattern</button>
+    <button type="button" data-tp="tree" aria-pressed="false">3. Cây chọn GC (Java 17 vs 21+)</button>
+    <button type="button" data-tp="prof" aria-pressed="false">4. Bảng Profiling &amp; JFR → JMC</button>
+   </div>
+
+   <!-- 6.1 Heap sizing -->
+   <div class="tool-pane on" id="tp-sizing">
+    <div class="two">
+     <div class="ctrl">
+      <div class="row">
+       <label for="szLive">Live data sau Full GC ổn định (đọc cột OU của <code>jstat -gc</code>)</label>
+       <input class="num-in" type="number" id="szLive" value="500" min="64" max="6000" step="50">
+       <p class="hint">Đơn vị: MB. Quy tắc §5.4 cho G1: <code>-Xmx ≈ live × 3–4</code>; container limit = <code>-Xmx</code> + headroom non-heap.</p>
+      </div>
+      <div class="row">
+       <label for="szHead">Non-heap headroom (Metaspace + stacks + Code Cache + Direct)</label>
+       <input class="num-in" type="number" id="szHead" value="512" min="256" max="2048" step="64">
+      </div>
+      <div class="btns" style="margin-top:12px">
+       <button type="button" class="pri" id="szApply">Áp dụng vào mô phỏng Heap &amp; GC ↑</button>
+      </div>
+     </div>
+     <div>
+      <div class="tiles" id="szOut"></div>
+      <div class="story" id="szNote"></div>
+     </div>
+    </div>
+   </div>
+
+   <!-- 6.2 Flags Builder -->
+   <div class="tool-pane" id="tp-flags">
+    <div class="fb-grid">
+     <div class="fb-box">
+      <h4>Bộ nhớ &amp; Container</h4>
+      <select id="fbMemMode">
+       <option value="pct">Container-aware (MaxRAMPercentage)</option>
+       <option value="xmx">Cố định (-Xms / -Xmx)</option>
+      </select>
+      <div id="fbPctWrap"><label>MaxRAMPercentage: <output id="fbPctO">70%</output></label><input type="range" id="fbPct" min="40" max="100" step="5" value="70"></div>
+      <div id="fbXmxWrap" hidden>
+       <label>-Xms (MB)</label><input class="num-in" type="number" id="fbXms" value="2048" step="256" min="256">
+       <label style="margin-top:6px">-Xmx (MB)</label><input class="num-in" type="number" id="fbXmx" value="2048" step="256" min="256">
+      </div>
+      <label class="chk"><input type="checkbox" id="fbPre"><span><code>-XX:+AlwaysPreTouch</code> (trade-off startup)</span></label>
+      <label class="chk"><input type="checkbox" id="fbMeta" checked><span><code>-XX:MaxMetaspaceSize=256m</code></span></label>
+      <label class="chk"><input type="checkbox" id="fbDirect" checked><span><code>-XX:MaxDirectMemorySize=256m</code></span></label>
+     </div>
+     <div class="fb-box">
+      <h4>GC &amp; Tuning</h4>
+      <select id="fbGc">
+       <option value="g1">G1GC (-XX:+UseG1GC)</option>
+       <option value="zgc">ZGC (-XX:+UseZGC)</option>
+       <option value="par">ParallelGC (-XX:+UseParallelGC)</option>
+      </select>
+      <label>MaxGCPauseMillis (chỉ G1): <output id="fbPauseO">200 ms</output></label>
+      <input type="range" id="fbPause" min="5" max="500" step="5" value="200">
+      <label class="chk"><input type="checkbox" id="fbReg"><span>Thêm <code>-XX:G1HeapRegionSize=4m</code> (chỉ bật khi đo thấy humongous)</span></label>
+      <label class="chk"><input type="checkbox" id="fbXmn"><span>Thêm <code>-Xmn512m</code> (thử kiểm tra anti-pattern với G1)</span></label>
+     </div>
+     <div class="fb-box">
+      <h4>Quan sát &amp; OOM</h4>
+      <label class="chk"><input type="checkbox" id="fbGcLog" checked><span>Unified GC log (<code>-Xlog:gc*</code>)</span></label>
+      <label class="chk"><input type="checkbox" id="fbSpLog" checked><span>Safepoint log (<code>-Xlog:safepoint</code>)</span></label>
+      <label class="chk"><input type="checkbox" id="fbDump" checked><span><code>HeapDumpOnOutOfMemoryError</code> + <code>ExitOnOutOfMemoryError</code></span></label>
+      <label class="chk"><input type="checkbox" id="fbNmt"><span><code>-XX:NativeMemoryTracking=summary</code> (~5% overhead)</span></label>
+     </div>
+    </div>
+    <div id="fbWarns" class="diag-list"></div>
+    <h4>Lệnh chuẩn bash (dùng <code>JAVA_TOOL_OPTIONS</code>, không đặt comment sau <code>\</code>)</h4>
+    <div class="cmdbox">
+     <pre class="term" id="fbOut"></pre>
+     <button type="button" id="fbCopy">Copy</button>
+    </div>
+    <p class="hint" style="margin-top:8px">Kiểm tra toàn bộ flag đang chạy trên production: <code>jcmd &lt;pid&gt; VM.flags -all</code> hoặc <code>java -XX:+PrintFlagsFinal -version</code> (không dùng <code>jinfo -flags</code> vì nó bỏ qua flag mặc định).</p>
+   </div>
+
+   <!-- 6.3 GC Decision Tree -->
+   <div class="tool-pane" id="tp-tree">
+    <div class="two">
+     <div class="ctrl">
+      <div class="row"><label>1. Yêu cầu latency</label><div class="btns" id="dtLat" style="margin-top:6px"></div></div>
+      <div class="row"><label>2. Cỡ heap &amp; tài nguyên container</label><div class="btns" id="dtHeap" style="margin-top:6px"></div></div>
+     </div>
+     <div id="dtRes" class="story" style="margin:0"></div>
+    </div>
+   </div>
+
+   <!-- 6.4 Profiling table + JFR -> JMC -->
+   <div class="tool-pane" id="tp-prof">
+    <h4>So sánh công cụ chẩn đoán &amp; profiling (JDK 17)</h4>
+    <div class="scroll">
+     <table>
+      <thead><tr><th>Công cụ</th><th>Overhead</th><th>Production?</th><th>Khi nào dùng</th><th>Lệnh mẫu</th></tr></thead>
+      <tbody>
+       <tr><td><b>jstat</b></td><td>~0%</td><td>An toàn tuyệt đối</td><td>Theo dõi % Eden/Old/Metaspace, số lần YGC/FGC realtime</td><td><code>jstat -gcutil &lt;pid&gt; 1000</code></td></tr>
+       <tr><td><b>jcmd</b></td><td>Thấp (tuỳ lệnh)</td><td>Chuẩn JDK 9+</td><td>Swiss-army knife: flags, NMT, thread dump, JFR, heap dump</td><td><code>jcmd &lt;pid&gt; VM.flags -all</code> · <code>Thread.print</code></td></tr>
+       <tr><td><b>JFR</b></td><td>~1–2%</td><td>Khuyên bật liên tục</td><td>Ghi tổng hợp GC + CPU + Alloc + Lock + I/O rồi mở bằng JMC</td><td><code>jcmd &lt;pid&gt; JFR.start duration=60s filename=app.jfr</code></td></tr>
+       <tr><td><b>async-profiler</b></td><td>~1–3% (CPU)</td><td>An toàn trên pod</td><td>Flame graph CPU/Wall/Alloc không safepoint bias (Linux/macOS)</td><td><code>./asprof -d 30 -e cpu -f cpu.html &lt;pid&gt;</code></td></tr>
+       <tr><td><b>Arthas</b></td><td>~5%</td><td>Hot attach có kiểm soát</td><td>Trace method, watch tham số/thời gian chạy online không restart</td><td><code>trace com.app.OrderService processOrder</code></td></tr>
+       <tr><td><b>VisualVM</b></td><td>Sampler ~10% · Profiler 30–50%</td><td>Chỉ Dev/Staging</td><td>GUI xem nhanh; tuyệt đối tránh tab Profiler (instrumentation) trên prod</td><td><code>visualvm</code> (local hoặc JMX staging)</td></tr>
+      </tbody>
+     </table>
+    </div>
+    <h4 style="margin-top:16px">Ánh xạ JFR Events → View tương ứng trong JDK Mission Control (JMC)</h4>
+    <div class="btns" id="jfrFilter" style="margin:8px 0"></div>
+    <div class="scroll">
+     <table id="jfrTable">
+      <thead><tr><th>JFR Event</th><th>View trong JMC</th><th>Câu hỏi giúp trả lời</th></tr></thead>
+      <tbody></tbody>
+     </table>
+    </div>
+   </div>
+  </div>
+
+  <!-- DỰ ĐOÁN -->
+  <div class="card" id="sec-predict" data-lab="predict">
+   <h2>Dự đoán trước, rồi chạy để kiểm chứng</h2>
+   <p class="hint">Chọn đáp án trước. Bấm “Chạy kiểm chứng” để mô phỏng chuyển đúng tới kịch bản đó, rồi đọc giải thích cơ chế.</p>
+   <div id="predictBox"></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- ============ CA TRỰC (on-call) ============ -->
+<section class="view" id="v-dieutra" data-lab="diagnose">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Ca trực: chẩn đoán từ triệu chứng</h2><p class="hint">Mỗi công cụ tốn thời gian. Có công cụ vô ích, có công cụ làm mất bằng chứng. Chọn đúng công cụ, chẩn đoán, rồi chọn cách sửa.</p></div>
+  <div class="btns" id="incPick"></div>
+  <div class="card" id="incBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ ĐỌC TÀI LIỆU THẬT ============ -->
+<section class="view" id="v-doc" data-lab="artifact">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Đọc output thật (chuẩn JDK 17)</h2><p class="hint">Bấm vào phần có gạch chân để xem ý nghĩa và các bẫy người học hay đọc sai.</p></div>
+  <div class="btns" id="artPick"></div>
+  <div class="card"><div id="artBox"></div><div class="explain" id="artExplain">Chọn một phần có gạch chân.</div><p class="hint" id="artNote"></p></div>
+
+  <!-- Bộ dán & giải mã GC log thật -->
+  <div class="card" id="gcDecoderCard">
+   <h2>Bộ giải mã GC log (dán log thật của bạn)</h2>
+   <p class="hint">Chọn mẫu hoặc dán <code>-Xlog:gc*</code> của G1 / ZGC / Parallel. Công cụ phân tích từng dòng, ước tính allocation rate và đưa chẩn đoán như senior.</p>
+   <div class="btns" id="logSamples" style="margin:10px 0"></div>
+   <div class="lab">
+    <div>
+     <textarea id="logIn" class="logta" spellcheck="false" aria-label="Ô dán GC log"></textarea>
+     <div class="btns" style="margin-top:8px;align-items:center">
+      <button type="button" class="pri" id="logGo">Phân tích</button>
+      <label class="hint" for="logTarget" style="display:inline-flex;gap:6px;align-items:center">MaxGCPauseMillis <input id="logTarget" class="num-in" type="number" value="200" min="1" style="width:92px"> ms</label>
+     </div>
+     <div class="scroll" id="logRows" style="margin-top:12px"></div>
+    </div>
+    <aside>
+     <h3>Chẩn đoán tự động</h3>
+     <div id="logFindings" class="diag-list"></div>
+    </aside>
+   </div>
+  </div>
+ </div></div>
+</section>
+
+<!-- ============ THỬ THÁCH ============ -->
+<section class="view" id="v-thuthach" data-lab="challenge">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Thử thách</h2><p class="hint">Quay lại tab Mô phỏng, chỉnh tham số cho đạt mục tiêu, rồi bấm Kiểm tra.</p></div>
+  <div class="card" id="chBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ PHỎNG VẤN ============ -->
+<section class="view" id="v-phongvan" data-lab="interview">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Câu hỏi phỏng vấn (đủ S05-Q1…Q9 và F07-Q1…Q12)</h2><p class="hint">Tự trả lời thành tiếng trong 1–2 phút trước khi mở ý chính. Câu nào chưa vững thì mở thí nghiệm liên quan.</p></div>
+  <div class="card" id="ivBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ GHI CHÚ: ĐÍNH CHÍNH, GIẢ ĐỊNH, NGUỒN ============ -->
+<section class="view" id="v-ghichu" data-lab="corrections">
+ <div class="band"><div class="wrap stack">
+  <div class="card"><h2>Đính chính tài liệu</h2><p class="hint">Những chỗ bài viết gốc S05 / F07 chưa chính xác với Java 17 (hoặc cần bổ sung khác biệt Java 21+), đã đối chiếu nguồn chính thức.</p><div id="corrBox"></div></div>
+  <div class="card" data-lab="assumptions"><h2>Giả định của mô hình</h2><p class="hint">Mọi con số trong mô phỏng được tính nhân quả từ các hằng số này.</p><div class="scroll" id="modelBox"></div></div>
+  <div class="card" data-lab="sources"><h2>Nguồn</h2><div id="srcBox"></div></div>
+ </div></div>
+</section>
+</main>
+
+<script type="application/json" id="lab-data">
+{
+ "id": "W01-L13",
+ "title": "Tuning & profiling",
+ "goal": "Vặn từng flag JVM và nhìn trực tiếp cơ chế nhân quả: lưới region G1/ZGC/Parallel, safepoint TTSP, flame graph (safepoint bias), bộ nhớ RSS container (NMT) và JIT warmup.",
+ "tier": "full",
+ "sources": [
+  {"code": "S05", "path": "week-01-java-core/05-jvm-tuning-profiling.md"},
+  {"code": "F07", "path": "week-01-java-core/foundation/F07-cli-process-containers.md"}
+ ],
+ "refs": [
+  {"code": "S04", "path": "week-01-java-core/04-production-issues.md", "sections": "§3.9–3.10"}
+ ],
+ "related": [
+  {"id": "W01-L04", "title": "Vòng đời object & GC", "href": "04-object-lifecycle-gc.html"},
+  {"id": "W01-L12", "title": "Sự cố production", "href": "12-production-incidents.html"},
+  {"id": "W01-L01", "title": "Từ source tới máy", "href": "01-source-to-machine.html"}
+ ],
+ "predict": [
+  {
+   "id": "p1",
+   "scenario": "Service đang chạy G1GC với <code>-Xmx2g</code> và <code>-XX:MaxGCPauseMillis=200</code>. Junior tăng <code>-Xmx</code> lên 8 GB và giữ nguyên mục tiêu 200 ms.",
+   "q": "GC pause và tần suất GC sẽ thay đổi như thế nào?",
+   "options": [
+    "Pause giảm 4 lần vì heap rộng hơn 4 lần",
+    "Pause luôn dưới 10 ms vì G1 có thêm chỗ trống",
+    "GC chạy thưa hơn, nhưng mỗi Young pause có thể dài hơn (tiến gần 200 ms) vì G1 cho Eden phình to",
+    "G1 lập tức chuyển sang Full GC liên tục"
+   ],
+   "answer": 2,
+   "why": "Pause của G1 tỉ lệ với lượng object <b>sống</b> phải copy mỗi lần thu gom, không tỉ lệ nghịch với cỡ heap. Khi tăng heap lên 8 GB mà giữ mục tiêu 200 ms, G1 nới rộng Eden để giảm tần suất GC, khiến mỗi lần Young GC phải copy nhiều object sống sót hơn và pause tiến sát 200 ms.",
+   "preset": "heap8g"
+  },
+  {
+   "id": "p2",
+   "scenario": "Vẫn giữ G1GC với heap 8 GB, tải cấp phát 600 MB/s. Bạn chỉ đổi đúng 1 flag: giảm <code>-XX:MaxGCPauseMillis</code> từ 200 xuống 50.",
+   "q": "G1 sẽ phản ứng bằng cơ chế nào?",
+   "options": [
+    "Tăng xung nhịp CPU dọn rác gấp 4 lần để giữ nguyên cỡ Eden",
+    "Tự thu nhỏ số region Eden để mỗi lần copy ít object sống hơn → pause ngắn lại nhưng Young GC chạy dày hơn",
+    "Tắt hoàn toàn Mixed GC và chỉ chạy Young GC",
+    "Tự động nhân đôi <code>G1HeapRegionSize</code>"
+   ],
+   "answer": 1,
+   "why": "<code>MaxGCPauseMillis</code> là mục tiêu mềm (soft goal). Sau mỗi lần Young GC, nếu pause vượt vùng mục tiêu, G1 chủ động co nhỏ <code>edenMax</code>. Ít Eden hơn đồng nghĩa ít object sống cần copy → pause ngắn lại, đổi lấy việc Young GC xảy ra thường xuyên hơn (đánh đổi latency vs throughput).",
+   "preset": "target50"
+  },
+  {
+   "id": "p3",
+   "scenario": "Service có heap 4 GB, <code>G1HeapRegionSize=2m</code> (mặc định). Mỗi giây app tạo 40 buffer JSON kích thước 1.5 MB, khiến log dày đặc <code>Concurrent Start (G1 Humongous Allocation)</code>.",
+   "q": "Chỉ đổi duy nhất <code>-XX:G1HeapRegionSize=4m</code> thì điều gì xảy ra?",
+   "options": [
+    "1.5 MB nhỏ hơn 50% của region 4 MB (2 MB) → object không còn là humongous, cấp phát vào Eden bình thường và biến mất các đợt Concurrent Start do humongous",
+    "Không thay đổi gì vì tổng heap vẫn là 4 GB",
+    "Gây Full GC nhiều gấp đôi vì tổng số region giảm một nửa",
+    "JVM từ chối khởi động vì 4 MB không hợp lệ với heap 4 GB"
+   ],
+   "answer": 0,
+   "why": "Trong G1, mọi object kích thước <b>≥ 50% region</b> là humongous: bị cấp phát thẳng vào các region liền nhau trong Old Gen, làm Old chiếm heap nhanh và kích hoạt <code>Concurrent Start</code>. Khi nâng region lên 4 MB, ngưỡng humongous tăng thành 2 MB nên buffer 1.5 MB quay về Eden và được Young GC dọn nhẹ nhàng.",
+   "preset": "humongousFix"
+  },
+  {
+   "id": "p4",
+   "scenario": "App rò rỉ bộ nhớ 15 MB/s (collection không giải phóng). GC log báo Full GC liên tục chỉ thu được ~8% heap.",
+   "q": "Nếu chưa sửa code mà chỉ tăng <code>-Xmx</code> từ 2 GB lên 4 GB, kết quả sẽ ra sao?",
+   "options": [
+    "Hết hoàn toàn OutOfMemoryError vì dư 2 GB",
+    "Thời gian mỗi lần Full GC giảm đi một nửa",
+    "Mixed GC có đủ thời gian để dọn sạch phần rò rỉ",
+    "Chỉ trì hoãn thời điểm chết OOM, và các lần Full GC trước khi chết còn kéo dài hơn vì phải nén lượng live data lớn hơn"
+   ],
+   "answer": 3,
+   "why": "Memory leak làm lượng object <b>còn tham chiếu</b> (live data) tăng mãi. Tăng heap không làm object chết đi: nó chỉ kéo dài thời gian đến lúc đầy, đồng thời khiến mỗi lần Full GC (tỉ lệ với live data) mất nhiều giây hơn. Nguyên tắc: <b>fix leak trước, tune GC sau</b>.",
+   "preset": "leakBigHeap"
+  },
+  {
+   "id": "p5",
+   "scenario": "Team chuyển sang ZGC (<code>-XX:+UseZGC</code> trên Java 17) nhưng chỉ cấp heap 1 GB cho app có 600 MB live data và allocation rate 800 MB/s.",
+   "q": "Điều gì xảy ra với latency request?",
+   "options": [
+    "Latency luôn dưới 1 ms vì ZGC không bao giờ dừng app lâu",
+    "Các pause STW của ZGC vẫn &lt; 1 ms, nhưng hết page trống trước khi cycle dọn xong → xảy ra <code>Allocation Stall</code> chặn thread hàng chục ms",
+    "ZGC tự hạ cấp về G1GC khi heap đầy",
+    "JVM tự giới hạn allocation rate để giữ latency thấp"
+   ],
+   "answer": 1,
+   "why": "ZGC làm phần lớn công việc song song với app nên các pause STW chỉ vài chục micro giây. Tuy nhiên nếu headroom quá nhỏ so với tốc độ cấp phát, app dùng hết page trống trước khi cycle song song kết thúc → thread cấp phát bị chặn bởi <b>Allocation Stall</b>. Đây là độ trễ ẩn của ZGC cần theo dõi ngoài thời gian pause.",
+   "preset": "zgcStall"
+  },
+  {
+   "id": "p6",
+   "scenario": "GC log ghi <code>Pause Young 12 ms</code>, nhưng dashboard API thấy request bị đứng ~150 ms đúng thời điểm đó. Trong JVM có 1 thread đang chạy native/JNI và 1 thread chạy vòng lặp <code>for(int i…)</code> dài bị tắt loop strip mining.",
+   "q": "Ai là thủ phạm làm app bị đứng 150 ms?",
+   "options": [
+    "Thread đang ở JNI vì JVM không thể ép native code vào safepoint",
+    "GC log Java 17 ghi thiếu 10 lần thời gian Young GC",
+    "Vòng lặp không có safepoint poll kéo dài <b>TTSP</b> (<code>Reaching safepoint</code>); thread JNI đã ở trạng thái an toàn (<code>_thread_in_native</code>) nên safepoint không cần chờ nó",
+    "Do chưa bật <code>-XX:+UseStringDeduplication</code>"
+   ],
+   "answer": 2,
+   "why": "Tổng thời gian app đứng = <b>TTSP + At safepoint</b>. GC log chỉ ghi phần GC work ở safepoint (12 ms). Thread đang chạy native code (<code>_thread_in_native</code>) đã được HotSpot coi là safe nên không kéo dài TTSP; thủ phạm là thread Java chạy lâu mà chưa chạm safepoint poll (counted loop tắt strip mining, <code>arraycopy</code> mảng khổng lồ, page fault hoặc CFS throttle).",
+   "preset": "spLoop"
+  },
+  {
+   "id": "p7",
+   "scenario": "Pod Kubernetes có <code>limits.memory: 2Gi</code>. Dev đặt <code>-XX:MaxRAMPercentage=100</code> với ý định tận dụng tối đa RAM của container.",
+   "q": "Chuyện gì sẽ xảy ra khi app hoạt động bình thường dưới tải?",
+   "options": [
+    "Tổng RSS (Heap 2 GiB + Metaspace + Thread stacks + Code Cache + GC) vượt 2 GiB → kernel giết pod với <b>OOMKilled (exit 137)</b> mà app log không có OutOfMemoryError",
+    "JVM tự trừ lại 25% cho Metaspace và stack nên vẫn chạy an toàn",
+    "JVM ném <code>java.lang.OutOfMemoryError: Java heap space</code> rồi tự co heap",
+    "Container chỉ bị CPU throttle chậm lại chứ không bị kill"
+   ],
+   "answer": 0,
+   "why": "Cgroup memory limit áp cho <b>toàn bộ tiến trình JVM</b>, không chỉ heap. Khi <code>MaxRAMPercentage=100</code>, riêng heap đã chiếm trọn 2 GiB nên chỉ cần thêm Metaspace, Code Cache, cấu trúc nội bộ GC và stack thread là RSS vượt giới hạn → Linux OOM killer gửi SIGKILL (exit 137). Quy tắc an toàn: 70–75% (hoặc 60–65% nếu nhiều thread).",
+   "preset": "memPct100"
+  },
+  {
+   "id": "p8",
+   "scenario": "Service Spring Boot chậm trong 2 phút đầu sau deploy. Team đặt <code>readinessProbe.initialDelaySeconds=60</code> nhưng <b>không</b> gửi synthetic warmup request nào.",
+   "q": "Khi pod bắt đầu nhận traffic thật ở giây thứ 60, hiệu năng JIT lúc đó ra sao?",
+   "options": [
+    "Đã đạt ~100% vì JVM đã có trọn 60 giây để biên dịch hết code sang C2",
+    "Chỉ chậm hơn steady-state khoảng 5%",
+    "Code Cache đã đầy sau 60 giây chờ",
+    "Vẫn lạnh gần mức Interpreter vì JIT chỉ biên dịch các method thực sự được gọi đủ ngưỡng"
+   ],
+   "answer": 3,
+   "why": "HotSpot JIT là biên dịch theo hồ sơ thực thi (profile-guided): một method chỉ được biên dịch C1 rồi C2 sau khi được gọi đủ số lần. Đứng chờ 60 giây không có traffic chỉ giúp Spring context khởi tạo xong, còn các đường dẫn nghiệp vụ vẫn chưa nóng. Muốn ấm trước khi nhận user thật phải gửi <b>synthetic warmup</b>.",
+   "preset": "jitColdReady"
+  }
+ ],
+ "incidents": [
+  {
+   "id": "i1",
+   "title": "Latency P99 nhảy vọt mỗi 30 giây",
+   "alert": "P99 latency endpoint <code>/api/reports</code> nhảy từ 55 ms lên 820 ms theo chu kỳ ~30 giây. CPU 42%, không có OutOfMemoryError.",
+   "context": "Spring Boot chạy Java 17 trên Kubernetes: <code>-Xms4g -Xmx4g -XX:+UseG1GC</code> (region size mặc định 2 MB). Deploy gần nhất thêm tính năng xuất báo cáo JSON lớn.",
+   "tools": [
+    {
+     "name": "Xem Grafana JVM & GC metrics",
+     "minutes": 1,
+     "useful": true,
+     "output": "CPU: 42% (ổn định)  |  Heap max: 4096 MiB\nGC pause spikes: 180–650 ms lặp lại đúng khớp thời điểm P99 nhảy 820 ms\nOld Gen nhảy bậc thang từng khối lớn rồi tụt đột ngột"
+    },
+    {
+     "name": "Đọc gc.log (-Xlog:gc*)",
+     "minutes": 2,
+     "useful": true,
+     "output": "[0.014s][info][gc,init] Using G1\n[0.015s][info][gc,init] Heap Region Size: 2M\n[142.104s][info][gc] GC(210) Pause Young (Concurrent Start) (G1 Humongous Allocation) 2950M->2410M(4096M) 38.112ms\n[142.880s][info][gc] GC(211) Pause Young (Normal) (G1 Humongous Allocation) 2890M->2402M(4096M) 41.507ms\n[143.633s][info][gc] GC(212) To-space exhausted\n[143.634s][info][gc] GC(212) Pause Young (Mixed) (G1 Evacuation Pause) 3720M->2420M(4096M) 588.410ms"
+    },
+    {
+     "name": "jcmd <pid> Thread.print",
+     "minutes": 3,
+     "useful": false,
+     "output": "Full thread dump OpenJDK 64-Bit Server VM (17.0.9+9):\n- 24 thread http-nio-8080-exec-* ở trạng thái RUNNABLE / WAITING bình thường\n- Không có deadlock, không có hàng đợi chờ lock chung."
+    },
+    {
+     "name": "Kiểm tra kích thước payload /api/reports",
+     "minutes": 2,
+     "useful": true,
+     "output": "Access log + JFR ObjectAllocationOutsideTLAB:\n- /api/reports serialize toàn bộ báo cáo vào một byte[] kích thước ~1.5 MB trước khi trả response (~40 lần/giây lúc cao điểm)\n- 1.5 MB >= 50% của G1HeapRegionSize (2 MB)"
+    },
+    {
+     "name": "Tăng -Xmx từ 4g lên 8g và redeploy ngay",
+     "minutes": 5,
+     "useful": false,
+     "destructive": true,
+     "output": "Pod cũ bị xoá (mất gc.log chi tiết tại thời điểm sự cố). Với -Xmx8g, G1 đổi region mặc định lên 4 MB nên triệu chứng tạm dịu một cách tình cờ, nhưng bạn không biết nguyên nhân gốc và Young pause trung bình lại tăng lên."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Deadlock giữa các worker thread Tomcat",
+     "Humongous allocation: buffer JSON ~1.5 MB ≥ 50% region 2 MB bị cấp thẳng vào Old Gen, gây Concurrent Start liên tục và To-space exhausted",
+     "Memory leak không giải phóng Old Gen",
+     "Code Cache bị đầy khiến JIT dừng biên dịch"
+    ],
+    "answer": 1,
+    "why": "<code>gc.log</code> cho thấy <code>Heap Region Size: 2M</code> và liên tiếp <code>(G1 Humongous Allocation)</code> kèm <code>To-space exhausted</code>. Mảng <code>byte[]</code> 1.5 MB ≥ 50% của 2 MB bị xếp loại humongous, chiếm 2 region liền nhau thẳng vào Old Gen."
+   },
+   "fix": {
+    "options": [
+     "Chuyển sang ParallelGC để không còn region",
+     "Đặt <code>-XX:MaxGCPauseMillis=10</code>",
+     "Ngắn hạn tăng <code>-XX:G1HeapRegionSize=4m</code> (ngưỡng humongous thành 2 MB); dài hạn sửa endpoint sang streaming JSON thay vì buffer cả mảng 1.5 MB",
+     "Tắt GC log để giảm tải I/O"
+    ],
+    "answer": 2,
+    "why": "Với region 4 MB, ngưỡng 50% là 2 MB nên 1.5 MB trở về Eden bình thường. Về gốc rễ, streaming response tránh cấp phát mảng lớn liên tục (tốt cho cả heap lẫn phân mảnh)."
+   },
+   "debrief": "Senior: xem Grafana (xác nhận spike khớp GC) → đọc <code>gc.log</code> (thấy <code>G1 Humongous Allocation</code> và region 2M) → kiểm tra đối tượng cấp phát ngoài TLAB (thấy buffer 1.5 MB) → tăng <code>G1HeapRegionSize=4m</code> (chỉ đổi 1 flag) và lên ticket streaming response. Không đoán mò tăng <code>-Xmx</code> làm mất dấu vết."
+  },
+  {
+   "id": "i2",
+   "title": "Throughput sụt 40% sau bản release mới",
+   "alert": "Sau khi deploy bản <code>v2.14.0</code>, throughput giảm 40%, thời gian GC tăng từ 3% lên 15%. Không có exception, không có OOM, Old Gen sau mỗi GC vẫn giữ nguyên mức cũ.",
+   "context": "Microservice đơn hàng chạy 6 pod trên Kubernetes. Bản 2.14.0 vừa nâng cấp một số thư viện nội bộ và cấu hình serialize.",
+   "tools": [
+    {
+     "name": "So gc.log trước và sau deploy",
+     "minutes": 2,
+     "useful": true,
+     "output": "Trước deploy (v2.13.9): Young GC cách nhau ~1.15 s, allocation rate ≈ 250 MB/s, Old sau GC ổn định ~420M.\nSau deploy (v2.14.0):   Young GC cách nhau ~0.35 s, allocation rate ≈ 780 MB/s (tăng 3.1x), Old sau GC vẫn ổn định ~430M (không leak)."
+    },
+    {
+     "name": "Chạy JFR / async-profiler (-e alloc & -e cpu) trên 1 pod",
+     "minutes": 3,
+     "useful": true,
+     "output": "./asprof -d 30 -e alloc -f alloc.html <pid> (overhead ~2%)\nTop allocation hotspot (mới xuất hiện ở v2.14.0):\n  64.2%  com.shop.web.ResponseSerializer.serialize() -> byte[]\n  18.5%  com.shop.web.Utf8BufferWriter.writePretty()\nCPU profile: ResponseSerializer chiếm thêm 34% CPU so với v2.13.9."
+    },
+    {
+     "name": "Gắn VisualVM Profiler (instrumentation) vào pod production",
+     "minutes": 4,
+     "useful": false,
+     "destructive": true,
+     "output": "VisualVM Profiler instrument toàn bộ bytecode -> overhead ~45% -> latency vọt qua timeout -> Kubernetes livenessProbe fail 3 lần -> pod bị restart, mất dữ liệu đang theo dõi và ảnh hưởng user thật."
+    },
+    {
+     "name": "Lấy Heap Dump 4 GB (jmap -dump:live)",
+     "minutes": 5,
+     "useful": false,
+     "output": "jmap -dump:live gây Full GC + STW 8.7 giây trên pod.\nPhân tích MAT: Old Gen sạch (~430 MB), không có collection nào phình to. Vấn đề là rác ngắn hạn (allocation rate), không phải memory leak."
+    },
+    {
+     "name": "Xem git diff cấu hình giữa v2.13.9 và v2.14.0",
+     "minutes": 2,
+     "useful": true,
+     "output": "Diff ở module common-json-starter:\n+ serializerConfig.setPrettyPrint(true);  // bật nhầm từ profile dev\n+ serializerConfig.setCopyBuffer(true);   // tạo bản sao byte[] mỗi response"
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Memory leak trong Old Gen cần lấy heap dump",
+     "Code regression ở bản 2.14.0 làm tầng serialize cấp phát nhiều mảng byte[] tạm (tăng allocation rate 3×) và tốn CPU",
+     "G1GC không phù hợp với microservice, phải đổi sang ZGC",
+     "Container bị thiếu RAM dẫn tới OOMKilled"
+    ],
+    "answer": 1,
+    "why": "Old Gen sau GC hoàn toàn ổn định nên không phải memory leak. GC log cho thấy allocation rate tăng 3× và profiling (JFR / async-profiler) chỉ thẳng vào <code>ResponseSerializer.serialize()</code>."
+   },
+   "fix": {
+    "options": [
+     "Tăng <code>-Xmx</code> gấp đôi để chịu allocation rate 780 MB/s",
+     "Đặt <code>-Xmn2g</code> cho G1GC",
+     "Tắt cấu hình pretty-print / copy buffer dư trong tầng serialize (sửa code), giữ 1 pod canary đo lại allocation rate và throughput",
+     "Tăng <code>ParallelGCThreads</code> lên 32"
+    ],
+    "answer": 2,
+    "why": "“Best GC tuning = giảm allocation rate trong code”. Tăng heap hay vặn flag GC chỉ che triệu chứng của một lỗi cấu hình vừa deploy; sửa đúng nơi cấp phát đưa allocation rate về 250 MB/s và GC time về 3%."
+   },
+   "debrief": "Senior: xem GC log xác nhận allocation rate tăng vọt (không leak) → dùng profiler an toàn production (JFR hoặc <code>async-profiler -e alloc</code>) trên 1 pod → đối chiếu diff deploy → sửa code/config. Tuyệt đối không gắn VisualVM Profiler lên production và không lấy heap dump khi Old Gen không tăng."
+  },
+  {
+   "id": "i3",
+   "title": "Pod restart liên tục với exit code 137",
+   "alert": "Pod <code>payment-worker</code> rơi vào <code>CrashLoopBackOff</code>, restart 6 lần trong 1 giờ. App log không có bất kỳ <code>OutOfMemoryError</code> nào.",
+   "context": "Kubernetes Pod có <code>resources.limits.memory: 1Gi</code>. Lệnh chạy: <code>java -Xms512m -Xmx512m -XX:NativeMemoryTracking=summary -jar worker.jar</code>.",
+   "tools": [
+    {
+     "name": "kubectl describe pod & xem Grafana Heap",
+     "minutes": 1,
+     "useful": true,
+     "output": "Last State: Terminated\n  Reason:    OOMKilled\n  Exit Code: 137\nGrafana JVM Heap: 310 MiB / 512 MiB (~60%) ngay trước khi pod biến mất."
+    },
+    {
+     "name": "jcmd <pid> VM.native_memory summary",
+     "minutes": 3,
+     "useful": true,
+     "output": "Native Memory Tracking:\n\nTotal: reserved=1684200KB, committed=1123400KB\n-                 Java Heap (reserved=524288KB, committed=524288KB)\n-                     Class (reserved=188416KB, committed=133120KB)\n-                    Thread (reserved=411240KB, committed=245760KB)\n                            (thread #400)\n-                      Code (reserved=245760KB, committed=87040KB)\n-                        GC (reserved=58368KB, committed=56320KB)\n-                  Internal (reserved=76800KB, committed=76800KB)"
+    },
+    {
+     "name": "jcmd <pid> Thread.print | grep -c tid=",
+     "minutes": 2,
+     "useful": true,
+     "output": "400\nGhi nhận 320 thread tên \"payment-async-pool-*\" đang chạy với -Xss mặc định Linux x86_64 (1024 KB reserved/thread)."
+    },
+    {
+     "name": "jcmd <pid> GC.heap_dump /tmp/heap.hprof",
+     "minutes": 4,
+     "useful": false,
+     "output": "Heap dump hoàn tất (310 MB). Không có dấu hiệu leak trong Java Heap; Old Gen còn trống nhiều."
+    },
+    {
+     "name": "Tăng -Xmx từ 512m lên 768m để thêm bộ nhớ",
+     "minutes": 3,
+     "useful": false,
+     "destructive": true,
+     "output": "Pod mới vừa khởi động nhận tải 90 giây đã bị OOMKilled (exit 137) còn nhanh hơn trước vì Heap + non-heap vượt trần 1 GiB sớm hơn."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Java Heap bị tràn do memory leak",
+     "Tổng RSS của tiến trình (Heap 512 MiB + 400 thread stacks committed ~240 MiB + Metaspace + Code + GC + Internal ≈ 1.10 GiB) vượt container limit 1 GiB → cgroup OOMKilled",
+     "Metaspace bị giới hạn quá thấp gây lỗi",
+     "K8s livenessProbe bị cấu hình sai cổng"
+    ],
+    "answer": 1,
+    "why": "Exit code 137 là <b>SIGKILL từ cgroup OOM killer</b>. NMT cho thấy tổng <code>committed</code> lên tới ~1,097 MiB > 1,024 MiB dù Heap mới dùng 60%: thủ phạm là 400 thread cùng non-heap cộng lại vượt trần container."
+   },
+   "fix": {
+    "options": [
+     "Tăng <code>-Xmx</code> lên 1024m cho khớp container limit",
+     "Tắt <code>UseContainerSupport</code>",
+     "Giảm kích thước thread pool (400 → ~100), đặt <code>-Xss512k</code>, giới hạn <code>MaxMetaspaceSize</code>, và cấp container limit 1.5 GiB (hoặc dùng <code>MaxRAMPercentage=65–70</code>)",
+     "Chuyển sang ZGC để giảm RSS"
+    ],
+    "answer": 2,
+    "why": "Phải giảm tổng <b>committed</b> non-heap (số thread và <code>-Xss</code>) kết hợp chừa headroom 30–35% trong container limit. Chú ý đọc cột <code>committed</code> trên NMT khi so với RSS/limit."
+   },
+   "debrief": "Senior: <code>kubectl describe</code> (thấy Exit Code 137 + Heap thấp → phân biệt ngay OOMKilled với JVM OOM) → đọc <code>jcmd VM.native_memory summary</code> (cột committed) → thấy 400 thread + non-heap vượt 1 GiB → thu gọn pool, đặt <code>-Xss512k</code> và cân đối container limit. Không bao giờ tăng <code>-Xmx</code> khi gặp exit 137!"
+  },
+  {
+   "id": "i4",
+   "title": "GC log báo 12 ms nhưng request treo 180 ms",
+   "alert": "P99 latency endpoint <code>/checkout</code> nhảy lên 210 ms trùng đúng thời điểm GC chạy, nhưng <code>gc.log</code> chỉ ghi <code>Pause Young 12 ms</code>. DB và mạng đều bình thường.",
+   "context": "Pod Kubernetes đặt <code>resources.limits.cpu: 500m</code>, Java 17 G1GC. Trong cùng JVM có một batch job nền xử lý mảng lớn và một thư viện native qua JNI.",
+   "tools": [
+    {
+     "name": "Bật -Xlog:safepoint trên 1 pod canary",
+     "minutes": 2,
+     "useful": true,
+     "output": "[412.801s][info][safepoint] Safepoint \"G1CollectForAllocation\", Time since last: 1840210000 ns, Reaching safepoint: 164200000 ns, At safepoint: 12300000 ns, Total: 176500000 ns\n[412.801s][info][gc]        GC(89) Pause Young (Normal) (G1 Evacuation Pause) 940M->230M(2048M) 12.180ms"
+    },
+    {
+     "name": "Kiểm tra cgroup cpu.stat & async-profiler",
+     "minutes": 3,
+     "useful": true,
+     "output": "/sys/fs/cgroup/cpu.stat:\n  nr_periods 4200\n  nr_throttled 1890 (45% chu kỳ bị CFS throttle!)\n  throttled_usec 98400000\nasync-profiler: thread batch-worker đang gọi System.arraycopy trên mảng 256 MB ngay lúc safepoint."
+    },
+    {
+     "name": "Kiểm tra thread đang gọi thư viện native/JNI",
+     "minutes": 2,
+     "useful": false,
+     "output": "Thread jni-codec-1 đang chạy trong native C library (_thread_in_native). Không gọi GetPrimitiveArrayCritical."
+    },
+    {
+     "name": "Giảm -XX:MaxGCPauseMillis từ 200 xuống 10",
+     "minutes": 4,
+     "useful": false,
+     "output": "At safepoint giảm từ 12 ms xuống 7 ms, nhưng Reaching safepoint vẫn ~160 ms nên request vẫn bị treo ~170 ms."
+    },
+    {
+     "name": "Đổi sang -XX:+UseParallelGC trên production",
+     "minutes": 5,
+     "useful": false,
+     "destructive": true,
+     "output": "Full GC tăng lên >450 ms, TTSP vẫn ~160 ms, P99 latency tồi tệ hơn nhiều và làm mất dữ liệu so sánh của pod canary."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Thread gọi JNI không thể dừng ở safepoint",
+     "G1GC dọn rác quá chậm cần giảm MaxGCPauseMillis",
+     "Nút cổ chai nằm ở <b>TTSP (Reaching safepoint = 164 ms)</b> do container bị CFS CPU throttling kết hợp <code>System.arraycopy</code> mảng lớn không có poll ở giữa",
+     "Lỗi ghi đồng hồ của Unified Logging"
+    ],
+    "answer": 2,
+    "why": "Log safepoint (đơn vị <code>ns</code>) chỉ rõ <code>Reaching safepoint: 164.2 ms</code> gấp 13 lần <code>At safepoint: 12.3 ms</code>. Nguyên nhân thật là CFS CPU throttle + intrinsic <code>arraycopy</code> lớn; còn thread JNI đang ở <code>_thread_in_native</code> nên đã safe."
+   },
+   "fix": {
+    "options": [
+     "Tăng <code>-XX:ParallelGCThreads=16</code>",
+     "Nới/bỏ <code>limits.cpu</code> gây CFS throttle, chia nhỏ khối <code>arraycopy</code> (hoặc tách batch job sang pod riêng), cân nhắc <code>AlwaysPreTouch</code> nếu có page fault",
+     "Viết lại toàn bộ thư viện JNI sang Java",
+     "Bật <code>-XX:+UseStringDeduplication</code>"
+    ],
+    "answer": 1,
+    "why": "Muốn giảm TTSP phải giải phóng thread chậm nhất tiến tới safepoint: gỡ CFS CPU throttling (kẻ thù số 1 của TTSP trong K8s) và chia nhỏ thao tác copy mảng khổng lồ không có safepoint poll."
+   },
+   "debrief": "Senior: thấy lệch giữa GC log (12 ms) và latency app (180 ms) → nghĩ ngay tới TTSP → bật <code>-Xlog:safepoint</code> (chú ý đơn vị <code>ns</code>) → xác nhận <code>Reaching safepoint >> At safepoint</code> → kiểm tra CFS throttling + workload không có poll. Không phí thời gian tune GC hay đổ lỗi cho JNI thường."
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "a1",
+   "title": "G1GC Unified Logging (-Xlog:gc*)",
+   "note": "Mẫu chuẩn JDK 17 (<code>-Xlog:gc*:file=gc.log:uptime,level,tags</code>). Bấm từng phần gạch chân để giải phẫu.",
+   "lines": [
+    [["[0.015s][info][gc] ", "Decorator uptime, level và tag của Unified Logging (JEP 158)."], ["Using G1", "JVM chọn G1GC (chỉ mặc định khi ≥ 2 CPU và ≥ ~1792 MB RAM; container 1 CPU sẽ tự chọn SerialGC!)."]],
+    [["[3.120s][info][gc] ", ""], ["GC(4)", "ID của chu kỳ GC. Các dòng cùng chu kỳ dùng chung ID."], [" ", ""], ["Pause Young (Normal)", "Young GC bình thường (STW): chỉ dọn Eden + Survivor."], [" ", ""], ["(G1 Evacuation Pause)", "Nguyên nhân: Eden đã đầy, cần copy object sống sang Survivor/Old."], [" ", ""], ["1024M->180M(2048M)", "Heap trước GC → sau GC (tổng heap hiện tại). Thu hồi 844 MB; dùng để ước tính allocation rate giữa 2 lần GC."], [" ", ""], ["12.345ms", "Thời gian STW của riêng pha GC (At safepoint), <b>chưa bao gồm TTSP</b>."]],
+    [["[20.010s][info][gc] ", ""], ["GC(40)", ""], [" ", ""], ["Pause Young (Concurrent Start)", "Young GC kiêm bước khởi động concurrent marking (Initial Mark) vì Old + Humongous đã vượt ngưỡng IHOP."], [" ", ""], ["(G1 Humongous Allocation)", "Báo động đỏ: nguyên nhân kích hoạt là cấp phát object ≥ 50% <code>G1HeapRegionSize</code>!"]],
+    [["[20.011s][info][gc] ", ""], ["GC(41)", "Chu kỳ Concurrent Mark nhận <b>ID riêng kế tiếp</b> (41), tách biệt với Young GC Concurrent Start (40)."], [" ", ""], ["Concurrent Mark Cycle", "Đánh dấu object sống song song với app (không STW, chỉ tốn CPU nền)."]],
+    [["[20.540s][info][gc] ", ""], ["GC(41) Pause Remark", "Pha STW ngắn (thường vài ms) để chốt kết quả concurrent marking và xử lý reference."], [" 1580M->1560M(2048M) 4.210ms", ""]],
+    [["[20.580s][info][gc] ", ""], ["GC(41) Pause Cleanup", "Pha STW rất ngắn: tính bảng ứng viên Mixed GC (region Old có liveness &lt; 85%) và trả ngay các region rỗng hoàn toàn."], [" 1565M->1565M(2048M) 0.310ms", ""]],
+    [["[22.050s][info][gc] ", ""], ["GC(43) Pause Young (Mixed)", "Mixed GC: dọn Eden + một số Old region nhiều rác nhất trong giới hạn <code>MaxGCPauseMillis</code> (tối đa <code>G1MixedGCCountTarget=8</code> lượt)."], [" (G1 Evacuation Pause) 1420M->890M(2048M) 31.442ms", ""]],
+    [["[30.500s][info][gc] ", ""], ["GC(77) To-space exhausted", "Evacuation failure: G1 không còn đủ region trống để copy object sống. Dấu hiệu sắp rơi xuống Full GC — cần tăng heap hoặc <code>G1ReservePercent</code>."]],
+    [["[30.990s][info][gc] ", ""], ["GC(78) Pause Full (G1 Compaction Pause)", "Full GC STW toàn bộ heap: concurrent cycle không kịp. Pause tỉ lệ với live data."], [" ", ""], ["2040M->1910M(2048M)", "Thu hồi chỉ 130 MB (~6%) và sau GC vẫn 93% heap → dấu hiệu kinh điển của <b>memory leak</b>."], [" ", ""], ["2310.556ms", "App đứng hình 2.31 giây!"]]
+   ]
+  },
+  {
+   "id": "a2",
+   "title": "ZGC JDK 17 Logging (-Xlog:gc*) & Allocation Stall",
+   "note": "Mẫu chuẩn JDK 17 non-generational ZGC. Chú ý tag <code>gc,phases</code> và dòng <code>Allocation Stall</code>.",
+   "lines": [
+    [["[0.012s][info][gc] ", ""], ["Using The Z Garbage Collector", "Kích hoạt bằng <code>-XX:+UseZGC</code> (production-ready từ JDK 15, JEP 377). Ở JDK 17 chưa có phân thế hệ (Generational ZGC từ JDK 21, JEP 439)."]],
+    [["[4.101s][info][gc,phases] ", "Tag <code>gc,phases</code> chỉ hiện khi bật <code>-Xlog:gc*</code> (có dấu sao)."], ["GC(3) Pause Mark Start", "Pause STW đầu tiên của ZGC: chỉ quét GC roots, không phụ thuộc kích thước heap."], [" ", ""], ["0.021ms", "21 micro giây (&lt; 0.1 ms)."]],
+    [["[4.512s][info][gc,phases] ", ""], ["GC(3) Pause Mark End", "Pause STW thứ hai: đồng bộ kết thúc đánh dấu song song."], [" 0.034ms", ""]],
+    [["[4.513s][info][gc,phases] ", ""], ["GC(3) Pause Relocate Start", "Pause STW thứ ba: khởi động pha di chuyển (relocate) song song nhờ colored pointers &amp; load barrier."], [" 0.018ms", ""]],
+    [["[4.700s][info][gc] ", ""], ["GC(3) Garbage Collection (Allocation Rate)", "Tóm tắt toàn bộ chu kỳ song song. Nguyên nhân <code>Allocation Rate</code> nghĩa là ZGC dự đoán tốc độ cấp phát sắp làm đầy heap."], [" ", ""], ["3120M(76%)->1210M(30%)", "Heap trước → sau chu kỳ (kèm % tổng heap 4096M). Đây <b>không phải</b> thời gian pause."]],
+    [["[6.250s][info][gc] ", ""], ["Allocation Stall (http-nio-8080-exec-7)", "<b>Bẫy hay bị bỏ sót khi dùng ZGC:</b> thread app bị chặn vì hết bộ nhớ trống trước khi chu kỳ ZGC dọn xong."], [" ", ""], ["84.210ms", "User vẫn phải chờ 84 ms dù các pause STW của ZGC đều &lt; 0.1 ms! Cần tăng heap headroom hoặc <code>ConcGCThreads</code>."]]
+   ]
+  },
+  {
+   "id": "a3",
+   "title": "Safepoint Log (-Xlog:safepoint, đơn vị ns)",
+   "note": "Trong JDK 17, <code>-Xlog:safepoint</code> luôn in thời gian bằng <b>nanosecond (ns)</b>, không phải ms.",
+   "lines": [
+    [["[12.345s][info][safepoint] ", "Bật bằng <code>-Xlog:safepoint:file=safepoint.log:uptime,level,tags</code>."], ["Safepoint \"G1CollectForAllocation\"", "Tên tác vụ VM yêu cầu dừng toàn bộ thread (ở đây là GC). Ngoài GC còn có heap dump, deoptimization, thread dump…"]],
+    [["  Time since last: 1012345678 ns, ", "Khoảng cách từ lần safepoint trước (~1.01 giây)."]],
+    [["  Reaching safepoint: 145234000 ns, ", "<b>TTSP = 145.2 ms!</b> Thời gian JVM chờ thread chậm nhất chạm safepoint poll. Khi con số này &gt;&gt; At safepoint, tune GC là vô ích."]],
+    [["  At safepoint: 12034000 ns, ", "Thời gian thực hiện tác vụ GC (~12.0 ms) — đây là con số duy nhất bạn thấy trong <code>gc.log</code>."]],
+    [["  Total: 157268000 ns", "Tổng thời gian ứng dụng thực sự bị đóng băng (~157.3 ms) = Reaching + At safepoint."]]
+   ]
+  },
+  {
+   "id": "a4",
+   "title": "NMT Summary & jstat -gcutil",
+   "note": "Dùng <code>jcmd &lt;pid&gt; VM.native_memory summary</code> (cần <code>-XX:NativeMemoryTracking=summary</code>) và <code>jstat -gcutil &lt;pid&gt; 1000</code>.",
+   "lines": [
+    [["Total: reserved=3421532KB, ", "Bộ nhớ ảo đã đăng ký với OS — <b>không phải</b> RSS thật."], ["committed=1832104KB", "Bộ nhớ đã commit (~1.75 GiB) — <b>so cột này</b> với container memory limit khi debug OOMKilled."]],
+    [["-                 Java Heap (reserved=1048576KB, committed=1048576KB)", "Heap 1 GiB (<code>-Xms1g -Xmx1g</code>)."]],
+    [["-                     Class (reserved=1056134KB, committed=12870KB)", "Metaspace + Compressed Class Space. Reserved mặc định 1 GB nhưng committed chỉ ~12.6 MB."]],
+    [["-                    Thread (reserved=411240KB, committed=40552KB) (thread #400)", "<b>Chỗ hay hiểu nhầm:</b> 400 thread × ~1 MB chỉ là <code>reserved</code> (411 MB); <code>committed</code> thật chỉ ~40 MB nếu stack chưa chạm sâu."]],
+    [["-                      Code (reserved=247744KB, committed=38912KB)", "JIT Code Cache (<code>ReservedCodeCacheSize</code> mặc định ~240 MB). Nếu committed chạm trần → JIT ngừng biên dịch mới."]],
+    [["  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT", "Tiêu đề <code>jstat -gcutil</code>: % Survivor0/1, Eden, Old, Metaspace, Compressed Class Space; số lần &amp; tổng giây Young/Full/Concurrent GC."]],
+    [["  0.00 100.00  62.50  41.20  97.10  93.40     88    1.204     0    0.000     6    0.031    1.235", "M=97% là bình thường khi Metaspace tự co giãn (chỉ nguy hiểm nếu chạm <code>MaxMetaspaceSize</code>). FGC=0 và GCT thấp → GC khỏe."]]
+   ]
+  }
+ ],
+ "challenges": [
+  {
+   "id": "c1",
+   "goal": "Từ kịch bản <b>Humongous JSON 1.5 MB</b> (G1, heap 4 GB, buffer 1.5 MB, 40/s): loại bỏ hoàn toàn humongous allocation mà <b>không</b> đổi cỡ JSON và <b>không</b> đổi heap, rồi để mô phỏng chạy ≥ 15 giây.",
+   "hint": "Object là humongous khi kích thước ≥ 50% <code>G1HeapRegionSize</code>. Với 1.5 MB, cần region size tối thiểu bao nhiêu MB?",
+   "check": "fixHumongous",
+   "why": "Với <code>G1HeapRegionSize=4m</code> (hoặc lớn hơn), ngưỡng 50% là 2 MB &gt; 1.5 MB. Các buffer JSON đi vào Eden bình thường, biến mất hoàn toàn humongous allocation và các đợt Concurrent Start bất thường."
+  },
+  {
+   "id": "c2",
+   "goal": "Từ kịch bản <b>Tăng Xmx lên 8 GB</b> (G1, heap 8 GB, alloc ≥ 600 MB/s, live ≥ 1500 MB): đưa <b>P99 GC pause &lt; 70 ms</b> mà vẫn giữ G1, heap 8 GB và không có Full GC sau ≥ 20 giây mô phỏng.",
+   "hint": "Trong G1, flag nào buộc G1 tự thu nhỏ Eden để rút ngắn pause? Đừng hạ xuống quá thấp như 10 ms kẻo GC dày đặc.",
+   "check": "tuneG1LowPause",
+   "why": "Giảm <code>MaxGCPauseMillis</code> (ví dụ về 40–50 ms) khiến cơ chế adaptive của G1 thu nhỏ Eden, giảm lượng object sống copy mỗi lần Young GC → P99 GC pause tụt dưới 70 ms mà không gây Full GC."
+  },
+  {
+   "id": "c3",
+   "goal": "Trong mô phỏng <b>Bộ nhớ container</b> (từ kịch bản <b>Case 6.3 trước khi sửa</b>): đưa pod về trạng thái <b>Ổn (RSS ≤ 85% limit)</b> mà vẫn giữ <code>Heap ≥ 512 MiB</code>, <code>Metaspace ≥ 120 MiB</code>, <code>Code Cache ≥ 80 MiB</code> và <code>Container limit ≤ 1536 MiB</code>.",
+   "hint": "Kiểm tra số thread (400), <code>-Xss</code> (1024 KB) và container limit (có thể nâng tối đa lên 1536 MiB).",
+   "check": "safeContainerRam",
+   "why": "Giảm thread pool và <code>-Xss512k</code> cắt mạnh phần stack committed; kết hợp với container limit 1.5 GiB giúp tổng RSS nằm gọn dưới 85% limit, tránh OOMKilled exit 137."
+  }
+ ],
+ "interview": [
+  {
+   "ids": ["S05-Q1"],
+   "q": "Bạn tune GC cho một production app như thế nào? Mô tả quy trình từng bước?",
+   "points": [
+    "<b>1. Define goals:</b> chốt rõ 3 trục (latency P99, throughput GC %, RSS footprint) — không thể tối ưu cực đại cả 3 cùng lúc.",
+    "<b>2. Measure baseline:</b> bật Unified GC log (<code>-Xlog:gc*</code>) + metrics (Micrometer/Prometheus) để đo avg/P99 pause, allocation rate, Full GC trước khi chạm vào flag.",
+    "<b>3. Fix code trước, chọn GC sau:</b> kiểm tra memory leak và allocation rate cao (JFR / async-profiler) trước khi tune flag.",
+    "<b>4. Tune từng flag một (one flag at a time):</b> chọn GC phù hợp (G1 / ZGC / Parallel), chỉnh 1 tham số (vd <code>MaxGCPauseMillis</code>, <code>G1HeapRegionSize</code> nếu có humongous), load test so before/after rồi deploy canary."
+   ],
+   "lab": "hoc",
+   "preset": "healthy"
+  },
+  {
+   "ids": ["S05-Q2"],
+   "q": "Khi nào chọn ZGC thay G1? Trade-off là gì (nói rõ Java 17 vs Java 21+)?",
+   "points": [
+    "<b>Chọn ZGC khi:</b> yêu cầu độ trễ siêu thấp (P99 pause &lt; 10 ms hoặc &lt; 1 ms), heap lớn (16 GB+) nơi pause G1 dễ kéo dài.",
+    "<b>Cơ chế &amp; trade-off trên Java 17 (non-generational, JEP 377):</b> pause ZGC chỉ vài chục µs không phụ thuộc cỡ heap, nhưng tốn thêm CPU nền (~5–15% throughput vì load barrier + concurrent threads) và cần heap headroom để tránh <b>Allocation Stall</b>.",
+    "<b>Khác biệt Java 21+:</b> Generational ZGC ra mắt ở JDK 21 (<code>-XX:+ZGenerational</code>, JEP 439), mặc định ở JDK 23 (JEP 474), và bản không phân thế hệ bị bỏ ở JDK 24 (JEP 490) — giúp giảm đáng kể hao hụt throughput và bộ nhớ."
+   ],
+   "lab": "hoc",
+   "preset": "zgcTrade"
+  },
+  {
+   "ids": ["S05-Q3"],
+   "q": "Giải thích 3 dòng GC log: <code>Pause Full 3800M-&gt;3500M(4096M) 4521ms</code>, <code>3850M-&gt;3550M</code>, <code>3900M-&gt;3600M</code> — có vấn đề gì?",
+   "points": [
+    "<b>Full GC liên tiếp với pause ~4.5 giây:</b> G1 concurrent cycle không theo kịp, app đóng băng hoàn toàn nhiều giây.",
+    "<b>Thu hồi rất ít (~7–8%) và đáy sau GC tăng đều (3500 → 3550 → 3600 MB):</b> dấu hiệu kinh điển của <b>memory leak</b> (live data tăng mãi).",
+    "<b>Hành động:</b> không tune GC hay tăng heap ngay; lấy heap dump (<code>jcmd &lt;pid&gt; GC.heap_dump</code> hoặc <code>HeapDumpOnOutOfMemoryError</code>) mở Eclipse MAT xem Dominator Tree, fix leak rồi mới đánh giá lại sizing/IHOP."
+   ],
+   "lab": "hoc",
+   "preset": "leak"
+  },
+  {
+   "ids": ["S05-Q4"],
+   "q": "JFR vs VisualVM vs async-profiler — khi nào dùng công cụ nào?",
+   "points": [
+    "<b>JFR (built-in JDK 11+):</b> overhead ~1–2%, an toàn bật liên tục trên production (continuous recording), ghi đủ GC + CPU + Alloc + Lock + I/O; phân tích bằng JMC.",
+    "<b>async-profiler:</b> native agent dùng <code>AsyncGetCallTrace</code> + perf_events → sinh flame graph CPU/Wall/Alloc <b>không bị safepoint bias</b>, overhead CPU chỉ ~1–3%, an toàn trên pod production (Linux/macOS).",
+    "<b>VisualVM:</b> GUI trực quan cho dev/staging; Sampler (~10% overhead) bị safepoint bias, còn tab Profiler dùng instrumentation (30–50% overhead) → <b>tuyệt đối không dùng trên production</b>."
+   ],
+   "lab": "hoc",
+   "preset": "flBias"
+  },
+  {
+   "ids": ["S05-Q5"],
+   "q": "Giải thích cách đọc Flame Graph. Làm sao tìm đúng bottleneck?",
+   "points": [
+    "Trục X là <b>% tỷ lệ mẫu</b> (không phải trục thời gian), trục Y là độ sâu call stack. Flame graph kinh điển (Brendan Gregg, async-profiler) đặt <b>gốc ở dưới</b>, callee nằm phía trên (gốc ở trên là icicle graph).",
+    "Tìm khối rộng có <b>mặt phẳng phía trên</b> (flat top / self time cao) — đó là nơi CPU thực sự tiêu tốn; click để zoom subtree.",
+    "<b>Chọn đúng chế độ:</b> CPU profile cho nút cổ chai tính toán; <b>Wall-clock (<code>-e wall</code>)</b> khi latency cao nhưng CPU thấp (chờ DB, lock, pool); <b>Allocation (<code>-e alloc</code>)</b> để tìm nơi xả rác gây GC dày."
+   ],
+   "lab": "hoc",
+   "preset": "flWall"
+  },
+  {
+   "ids": ["S05-Q6"],
+   "q": "App bị tăng latency sau khi tăng heap (-Xmx). Tại sao?",
+   "points": [
+    "GC pause của G1 tỉ lệ với lượng object <b>sống</b> phải copy, không giảm khi tăng heap. Tăng heap mà giữ <code>MaxGCPauseMillis=200</code> khiến G1 cho Eden phình lớn → GC thưa hơn nhưng mỗi pause dài hơn.",
+    "Nếu live data tăng theo hoặc rơi vào Full GC, heap lớn làm thời gian nén toàn heap kéo dài nhiều giây.",
+    "<b>Cách xử lý:</b> giảm <code>MaxGCPauseMillis</code> (đánh đổi throughput), dùng ZGC nếu cần pause &lt; 1 ms trên heap lớn, kiểm tra <code>AlwaysPreTouch</code> nếu có page fault lúc mở rộng trang."
+   ],
+   "lab": "hoc",
+   "preset": "heap8g"
+  },
+  {
+   "ids": ["S05-Q7", "F07-Q4", "F07-Q5"],
+   "q": "Container OOMKilled (exit 137) khác JVM OutOfMemoryError thế nào? Ngoài heap, JVM dùng những vùng nhớ nào và debug bằng gì?",
+   "points": [
+    "<b>OOMKilled (exit 137 = 128+9):</b> OS kernel/cgroup gửi SIGKILL khi tổng RSS vượt container limit — app log <b>không có</b> <code>OutOfMemoryError</code>. Ngược lại, <b>JVM OOM</b> là ngoại lệ Java khi một vùng nhớ nội bộ (Heap, Metaspace, Direct…) cạn.",
+    "<b>Các vùng nhớ ngoài heap:</b> Metaspace (class metadata), Thread stacks (<code>N × -Xss</code>, chú ý <code>-Xss</code> là <i>reserved</i>, RSS chỉ tính trang <i>committed</i>), Code Cache (~240 MB max), GC internal structures (~4–5% heap), Direct/NIO buffers, Symbol/Internal.",
+    "<b>Debug &amp; xử lý:</b> bật <code>-XX:NativeMemoryTracking=summary</code> rồi chạy <code>jcmd &lt;pid&gt; VM.native_memory summary</code>, so cột <b>committed</b> với limit. Đặt <code>MaxRAMPercentage=70–75</code> (60–65% nếu nhiều thread) + giới hạn <code>MaxMetaspaceSize</code>, <code>MaxDirectMemorySize</code>, kích thước thread pool."
+   ],
+   "lab": "hoc",
+   "preset": "memCase63"
+  },
+  {
+   "ids": ["S05-Q8"],
+   "q": "Safepoint là gì? Vì sao GC log báo 20 ms nhưng request bị đứng 200 ms?",
+   "points": [
+    "<b>Safepoint</b> là điểm trong mã thực thi mà mọi thread Java phải dừng an toàn để JVM chạy tác vụ STW (GC, heap dump, deoptimization…).",
+    "Thời gian app thực sự đứng = <b>TTSP (Time To Safepoint) + At safepoint</b>. GC log chỉ in phần sau; 180 ms chênh lệch nằm ở TTSP — thread chậm nhất kéo cả JVM chờ.",
+    "<b>Nguyên nhân TTSP dài thật:</b> container CFS CPU throttling, counted loop dài không có safepoint poll (JDK 10+ có loop strip mining nên hiếm hơn), <code>System.arraycopy</code>/<code>Arrays.fill</code> mảng rất lớn, page fault. (Lưu ý: thread đang ở JNI <code>_thread_in_native</code> đã được coi là safe, không kéo dài TTSP.)",
+    "<b>Debug:</b> bật <code>-Xlog:safepoint</code> (đơn vị <code>ns</code> ở JDK 17) và so <code>Reaching safepoint</code> với <code>At safepoint</code>."
+   ],
+   "lab": "hoc",
+   "preset": "spLoop"
+  },
+  {
+   "ids": ["S05-Q9"],
+   "q": "Code Cache là gì? Chuyện gì xảy ra khi nó đầy, và liên hệ thế nào với JIT warmup?",
+   "points": [
+    "<b>Code Cache</b> là vùng nhớ native chứa mã máy do JIT (C1/C2) biên dịch (mặc định ~240 MB ở Java 17, kiểm tra bằng <code>jcmd &lt;pid&gt; Compiler.codecache</code>).",
+    "<b>Khi đầy:</b> JVM in <code>CodeCache is full. Compiler has been disabled.</code> JIT ngừng biên dịch method <b>mới</b> (code đã biên dịch vẫn chạy native, nhưng các hot method mới/chưa lên C2 bị kẹt ở Interpreter hoặc C1 làm hiệu năng sụt mạnh).",
+    "<b>JIT warmup:</b> JIT chỉ biên dịch method <i>được gọi nhiều lần</i>; chỉ đặt <code>readinessProbe.initialDelaySeconds</code> mà không có traffic thì JVM vẫn lạnh — cần synthetic warmup hoặc CRaC/AOT."
+   ],
+   "lab": "hoc",
+   "preset": "jitCacheFull"
+  },
+  {
+   "ids": ["F07-Q1"],
+   "q": "-Xms, -Xmx, -Xss là gì? Trong production nên đặt thế nào?",
+   "points": [
+    "<code>-Xms</code> = initial heap, <code>-Xmx</code> = max heap, <code>-Xss</code> = kích thước stack dự trữ (<i>reserved</i>) cho mỗi thread.",
+    "Production đặt <code>-Xms = -Xmx</code> (hoặc <code>InitialRAMPercentage = MaxRAMPercentage</code> ở K8s) để tránh JVM mở rộng/thu hẹp heap lúc chạy gây thêm GC pause.",
+    "Heap chiếm khoảng 65–75% container RAM. <code>-Xss</code> mặc định Linux x86_64 là 1 MB (1024 KB); nhiều microservice đặt <code>-Xss512k</code> nếu không đệ quy sâu để tiết kiệm không gian stack khi nhiều thread."
+   ],
+   "lab": "hoc",
+   "preset": "memCase63"
+  },
+  {
+   "ids": ["F07-Q2"],
+   "q": "Process và Thread khác nhau thế nào?",
+   "points": [
+    "<b>Process:</b> không gian bộ nhớ tách biệt (isolated), tạo mới nặng, giao tiếp qua IPC (socket, pipe, shared memory); 1 process crash không làm chết process khác.",
+    "<b>Thread:</b> nằm trong cùng process, <b>chia sẻ chung Heap</b> nhưng mỗi thread có Stack riêng (<code>-Xss</code>); tạo nhẹ hơn nhiều, giao tiếp trực tiếp qua shared memory nhưng cần đồng bộ hoá và lỗi nghiêm trọng có thể ảnh hưởng cả JVM."
+   ],
+   "lab": "ghichu"
+  },
+  {
+   "ids": ["F07-Q3"],
+   "q": "P50 và P99 latency nghĩa là gì? Vì sao P99 quan trọng hơn Average?",
+   "points": [
+    "<b>P50 (median):</b> 50% request nhanh hơn hoặc bằng giá trị này. <b>P99:</b> 99% request nhanh hơn hoặc bằng giá trị này (không phải trung bình của 1% chậm nhất).",
+    "<b>Average</b> dễ che giấu tail latency: 99% request mất 20 ms và 1% mất 2 giây chỉ cho trung bình ~40 ms trông rất đẹp, nhưng ở 10.000 req/s nghĩa là mỗi giây có 100 người dùng phải chờ 2 giây (thường do GC pause hoặc TTSP).",
+    "Đo thời gian thực thi luôn dùng đồng hồ đơn điệu <code>System.nanoTime()</code>, không dùng <code>currentTimeMillis()</code> (có thể nhảy khi NTP sync)."
+   ],
+   "lab": "hoc",
+   "preset": "heap8g"
+  },
+  {
+   "ids": ["F07-Q6"],
+   "q": "Tại sao Java 10+ quan trọng khi chạy trong Docker / Kubernetes?",
+   "points": [
+    "Từ Java 10+, <code>-XX:+UseContainerSupport</code> bật mặc định giúp JVM đọc đúng giới hạn CPU và RAM từ cgroup thay vì nhìn nhầm tài nguyên của máy host.",
+    "<code>Runtime.getRuntime().availableProcessors()</code> trả về số CPU của container (tránh tạo quá nhiều GC/ForkJoin threads); <code>MaxRAMPercentage</code> tính theo memory limit của container (mặc định 25%).",
+    "Lưu ý ergonomic quan trọng: nếu container chỉ có <b>1 CPU</b> (hoặc &lt; ~1792 MB RAM), JVM sẽ tự chọn <b>SerialGC</b> thay vì G1GC trừ khi bạn chỉ định rõ <code>-XX:+UseG1GC</code>."
+   ],
+   "lab": "hoc",
+   "preset": "memPct100"
+  },
+  {
+   "ids": ["F07-Q7"],
+   "q": "javap dùng để làm gì? Khi nào Senior cần dùng?",
+   "points": [
+    "<code>javap</code> là công cụ disassemble file <code>.class</code> để xem chữ ký method, constant pool và bytecode (<code>javap -c -p</code>).",
+    "Senior dùng để kiểm chứng compiler đã sinh bytecode gì (ví dụ kiểm tra <code>invokedynamic</code> của nối chuỗi/lambda, autoboxing ẩn, bridge method của generics) hoặc kiểm tra đúng target class version.",
+    "Xem trực tiếp bytecode chạy trên operand stack ở lab liên kết <b>W01-L01 (Từ source tới máy)</b>."
+   ],
+   "lab": "ghichu"
+  },
+  {
+   "ids": ["F07-Q8"],
+   "q": "Shutdown hook là gì? Khi nào chạy và khi nào KHÔNG chạy?",
+   "points": [
+    "Đăng ký bằng <code>Runtime.getRuntime().addShutdownHook(Thread)</code> để dọn tài nguyên trước khi JVM tắt (đóng connection pool, xả buffer, dừng consumer).",
+    "<b>Chạy khi:</b> tất cả user threads kết thúc, gọi <code>System.exit()</code>, hoặc nhận <code>SIGINT</code> (Ctrl+C) / <code>SIGTERM</code> (K8s stop pod).",
+    "<b>KHÔNG chạy khi:</b> bị <code>SIGKILL</code> (<code>kill -9</code>, K8s hết <code>terminationGracePeriodSeconds</code> hoặc OOMKilled exit 137), JVM crash native, hoặc gọi <code>Runtime.halt()</code>."
+   ],
+   "lab": "dieutra"
+  },
+  {
+   "ids": ["F07-Q9"],
+   "q": "Daemon thread và User thread khác nhau thế nào?",
+   "points": [
+    "JVM chỉ thoát khi <b>tất cả user (non-daemon) thread</b> đã kết thúc; mọi daemon thread còn lại bị dừng đột ngột ngay lập tức.",
+    "Daemon thread (như GC, JMX, Cleaner) <b>không đảm bảo chạy khối <code>finally</code></b> khi JVM exit → không dùng daemon thread cho tác vụ cần flush dữ liệu hay đóng file an toàn.",
+    "Phải gọi <code>thread.setDaemon(true)</code> trước khi gọi <code>start()</code>."
+   ],
+   "lab": "ghichu"
+  },
+  {
+   "ids": ["F07-Q10"],
+   "q": "Phân biệt SLI, SLO và SLA?",
+   "points": [
+    "<b>SLI (Indicator):</b> chỉ số đo thực tế từ hệ thống (vd: P99 latency hiện tại = 140 ms, tỷ lệ lỗi = 0.05%).",
+    "<b>SLO (Objective):</b> mục tiêu kỹ thuật nội bộ cho SLI (vd: P99 &lt; 200 ms trong 30 ngày) — vi phạm sẽ bật cảnh báo on-call.",
+    "<b>SLA (Agreement):</b> cam kết hợp đồng với khách hàng (vd: uptime 99.95%), thường nới lỏng hơn SLO một khoảng đệm; vi phạm dẫn tới đền bù tài chính."
+   ],
+   "lab": "hoc",
+   "preset": "healthy"
+  },
+  {
+   "ids": ["F07-Q11"],
+   "q": "Viết Dockerfile cho ứng dụng Java cần chú ý những điểm gì?",
+   "points": [
+    "<b>Multi-stage build:</b> stage 1 dùng JDK (vd <code>eclipse-temurin:17-jdk</code>) để build JAR; stage 2 dùng JRE (<code>17-jre</code>) để chạy → image gọn hơn ~50% và giảm bề mặt tấn công.",
+    "<b>PID 1 &amp; SIGTERM:</b> dùng exec form <code>ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]</code> kèm <code>ENV JAVA_TOOL_OPTIONS=\"...\"</code> để <code>java</code> là PID 1 nhận trực tiếp SIGTERM từ K8s (tránh <code>sh -c \"java ...\"</code> không có <code>exec</code> vì <code>sh</code> nuốt SIGTERM).",
+    "Cấu hình container-aware heap (<code>MaxRAMPercentage=70–75</code>) và tách rõ liveness/readiness probe."
+   ],
+   "lab": "hoc",
+   "preset": "memPct100"
+  },
+  {
+   "ids": ["F07-Q12"],
+   "q": "jcmd là gì và khi nào dùng thay jstack / jmap / jinfo?",
+   "points": [
+    "<code>jcmd</code> là công cụ chẩn đoán hợp nhất được Oracle khuyến nghị từ Java 9+, thay thế cho nhiều lệnh rời rạc cũ.",
+    "Các lệnh senior dùng thường xuyên: <code>VM.flags -all</code> (xem mọi flag kể cả mặc định), <code>Thread.print</code> (thread dump), <code>VM.native_memory summary</code> (NMT), <code>JFR.start/dump/stop</code>, <code>Compiler.codecache</code>, <code>GC.heap_dump</code>.",
+    "Lưu ý: <code>GC.heap_dump</code> vẫn gây STW khi ghi file heap lớn (mặc định có Full GC dọn rác trước; thêm <code>-all</code> nếu muốn bỏ bước Full GC nhưng file sẽ to hơn)."
+   ],
+   "lab": "dieutra"
+  }
+ ],
+ "corrections": [
+  {
+   "where": "S05 §2.2",
+   "claim": "<code>jinfo -flags &lt;pid&gt;</code> in tất cả flags kể cả giá trị mặc định.",
+   "fix": "<code>jinfo -flags</code> chỉ in flag đặt từ command line và flag ergonomic. Muốn xem toàn bộ flag (kể cả mặc định), dùng <code>jcmd &lt;pid&gt; VM.flags -all</code> hoặc <code>java -XX:+PrintFlagsFinal -version</code>.",
+   "source": "https://docs.oracle.com/en/java/javase/17/docs/specs/man/jinfo.html"
+  },
+  {
+   "where": "S05 §2.3",
+   "claim": "Lệnh bash đặt <code># comment</code> ngay sau dấu <code>\\</code>; khuyên “luôn bật <code>-XX:+AlwaysPreTouch</code>” và thêm sẵn <code>-XX:G1HeapRegionSize=4m</code> vào starter kit.",
+   "fix": "Trong bash, comment sau <code>\\</code> làm hỏng cú pháp nối dòng (hãy đặt comment ở dòng riêng hoặc dùng <code>JAVA_TOOL_OPTIONS</code>). <code>AlwaysPreTouch</code> là trade-off (chậm startup nhiều giây trên heap lớn, đẩy RSS tối đa ngay lúc boot). Không nên gõ cứng <code>G1HeapRegionSize</code> nếu chưa đo thấy humongous.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/garbage-first-g1-garbage-collector1.html"
+  },
+  {
+   "where": "S05 §2.5",
+   "claim": "Đặt <code>-XX:MinRAMPercentage=50.0</code> cùng <code>MaxRAMPercentage=75.0</code> để làm mức heap tối thiểu.",
+   "fix": "<code>MinRAMPercentage</code> không phải heap tối thiểu mà là % heap <i>tối đa</i> dùng trên máy rất ít RAM (~&lt;250 MB). Muốn tương đương <code>-Xms = -Xmx</code> theo container, đặt <code>InitialRAMPercentage = MaxRAMPercentage</code>.",
+   "source": "https://docs.oracle.com/en/java/javase/17/docs/specs/man/java.html"
+  },
+  {
+   "where": "S05 §2.4",
+   "claim": "Bảng flag ghi ZGC hỗ trợ <code>-XX:+UseStringDeduplication</code> (trên Java 17).",
+   "fix": "Trên JDK 17 chỉ G1 (và Shenandoah trên bản OpenJDK có hỗ trợ) chạy được String Deduplication. ZGC chỉ hỗ trợ từ <b>JDK 18</b> (JDK-8267186).",
+   "source": "https://bugs.openjdk.org/browse/JDK-8267186"
+  },
+  {
+   "where": "S05 §3.1",
+   "claim": "<code>-XX:+PrintGCDetails</code> và <code>-Xloggc:gc.log</code> đều bị REMOVED ở Java 17.",
+   "fix": "Chỉ <code>-XX:+PrintGCDateStamps</code> bị bỏ hẳn (JVM báo <code>Unrecognized VM option</code>). Còn <code>-XX:+PrintGCDetails</code> và <code>-Xloggc:</code> vẫn chạy ở JDK 17 dưới dạng alias <i>deprecated</i> (tự chuyển thành <code>-Xlog:gc*</code> kèm cảnh báo). Dù vậy vẫn nên dùng cú pháp Unified Logging mới.",
+   "source": "https://openjdk.org/jeps/158"
+  },
+  {
+   "where": "S05 §4.1 & §4.6",
+   "claim": "<code>async-profiler</code> overhead 5–10% và Linux only; hình Flame Graph đặt gốc ở trên cùng.",
+   "fix": "Sampling CPU mặc định của <code>async-profiler</code> chỉ tốn ~1–3% overhead và chạy trên cả Linux lẫn macOS. Flame graph kinh điển (Brendan Gregg, output mặc định của async-profiler) đặt <b>gốc ở dưới cùng</b>; gốc ở trên là kiểu icicle graph.",
+   "source": "https://www.brendangregg.com/flamegraphs.html"
+  },
+  {
+   "where": "S05 §5.3",
+   "claim": "IHOP là % Old Gen occupancy; G1 luôn là GC mặc định của Java 17.",
+   "fix": "IHOP tính theo % <b>toàn bộ heap</b> bị Old + Humongous chiếm, và từ JDK 9 bật <code>G1UseAdaptiveIHOP</code> mặc định (45% chỉ là giá trị khởi đầu). G1 chỉ là mặc định trên máy ≥ 2 CPU và ≥ ~1792 MB RAM; container 1 CPU sẽ tự chọn <b>SerialGC</b>.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/ergonomics.html"
+  },
+  {
+   "where": "S05 §5.6",
+   "claim": "Thread trong JNI làm TTSP dài vì không ép được vào safepoint; log safepoint dùng đơn vị <code>ms</code>; liệt kê biased lock revocation.",
+   "fix": "Thread <code>_thread_in_native</code> đã được HotSpot coi là <b>safe</b> nên safepoint không chờ nó (chỉ chặn khi quay lại Java; JNI critical/GCLocker trì hoãn <i>bắt đầu</i> GC chứ không kéo dài <code>Reaching safepoint</code>). Log <code>-Xlog:safepoint</code> JDK 17 dùng đơn vị <b><code>ns</code></b>. Biased locking đã tắt mặc định từ JDK 15 (JEP 374).",
+   "source": "https://openjdk.org/groups/hotspot/docs/RuntimeOverview.html"
+  },
+  {
+   "where": "S05 §5.7 & Q9",
+   "claim": "<code>readinessProbe.initialDelaySeconds=60</code> giúp warmup; Code Cache đầy làm toàn bộ code chạy Interpreter.",
+   "fix": "JIT chỉ biên dịch method <i>được gọi nhiều lần</i> — delay mà không có traffic thì JVM vẫn lạnh (cần synthetic warmup). Khi Code Cache đầy, JIT ngừng biên dịch method <i>mới</i>; code đã biên dịch sẵn vẫn chạy bằng native code.",
+   "source": "https://docs.oracle.com/en/java/javase/17/vm/codecache-tuning.html"
+  },
+  {
+   "where": "S05 §5.8",
+   "claim": "Nối chuỗi <code>\"User: \" + name + \" (\" + age + \")\"</code> tạo 4–5 String tạm trên Java 17.",
+   "fix": "Từ JDK 9 (JEP 280), biểu thức nối chuỗi một dòng dùng <code>invokedynamic</code> (<code>StringConcatFactory</code>), cấp phát trực tiếp buffer đích thay vì tạo chuỗi trung gian. <code>StringBuilder</code> vẫn cần thiết khi nối chuỗi <i>trong vòng lặp</i>.",
+   "source": "https://openjdk.org/jeps/280"
+  },
+  {
+   "where": "S05 §6.2",
+   "claim": "Jackson 2.15 đổi mặc định <code>SerializationFeature.INDENT_OUTPUT = true</code> gây tăng allocation ở <code>readValue()</code>.",
+   "fix": "<code>INDENT_OUTPUT</code> mặc định là <code>false</code> ở mọi phiên bản Jackson, và chỉ tác động serialize (<code>writeValue*</code>), không tác động <code>readValue()</code>. Ví dụ chỉ minh hoạ quy trình profiling tìm regression sau deploy.",
+   "source": "https://github.com/FasterXML/jackson-databind/blob/2.15/src/main/java/com/fasterxml/jackson/databind/SerializationFeature.java"
+  },
+  {
+   "where": "S05 §6.3 & S04 §3.10",
+   "claim": "400 thread × <code>-Xss1m</code> chiếm ngay 400 MB RSS.",
+   "fix": "<code>-Xss</code> là bộ nhớ ảo <i>reserved</i>. OS chỉ commit trang RAM vật lý khi stack thực sự chạm tới; trên NMT phải đối chiếu cột <b><code>committed</code></b> với container limit.",
+   "source": "https://docs.oracle.com/en/java/javase/17/troubleshoot/native-memory-tracking.html"
+  },
+  {
+   "where": "S05 §5.2 & Q2",
+   "claim": "ZGC luôn giảm throughput 5–15% so với G1.",
+   "fix": "Đúng với ZGC không phân thế hệ ở JDK 17 (JEP 377). Từ JDK 21 có <b>Generational ZGC</b> (JEP 439, mặc định JDK 23 JEP 474, bỏ bản cũ JDK 24 JEP 490) thu hẹp mạnh khoảng cách throughput.",
+   "source": "https://openjdk.org/jeps/439"
+  },
+  {
+   "where": "F07 §3.1, §4.2 & §6.5",
+   "claim": "<code>-Xss</code> mặc định ~512 KB; dùng <code>t.threadId()</code> trên Java 17; <code>ENTRYPOINT [\"sh\", \"-c\", \"java $JAVA_OPTS -jar app.jar\"]</code> giúp Java làm PID 1.",
+   "fix": "Trên Linux x86_64 (Docker/K8s), <code>-Xss</code> mặc định là <b>1024 KB (1 MB)</b>. <code>Thread.threadId()</code> chỉ có từ <b>JDK 19</b> (Java 17 dùng <code>getId()</code>). Trong Dockerfile, <code>sh -c \"java ...\"</code> vẫn để <code>sh</code> làm PID 1 (cần thêm <code>exec java ...</code> hoặc dùng <code>JAVA_TOOL_OPTIONS</code> với <code>ENTRYPOINT [\"java\", \"-jar\", \"app.jar\"]</code>).",
+   "source": "https://docs.docker.com/reference/dockerfile/#entrypoint"
+  }
+ ]
+}
+</script>
+
+<!-- ================= KHUNG JS CHUNG — KHÔNG SỬA ================= -->
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fail=msg=>{document.body.insertAdjacentHTML('afterbegin',`<div class="labErr">${esc(msg)}</div>`);console.error(msg)};
+let data;
+try{data=JSON.parse($('#lab-data').textContent)}catch(e){fail('Lỗi JSON trong #lab-data: '+e.message);throw e}
+for(const k of ['predict','incidents','artifacts','challenges','interview','corrections','sources','refs','related'])data[k]=data[k]||[];
+
+/* ---------- tiện ích ---------- */
+const colorCache={};
+function color(name){if(colorCache[name])return colorCache[name];const p=document.createElement('i');p.style.display='none';p.style.color=`var(--${name})`;document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return colorCache[name]=c}
+const themeFns=[];
+const onTheme=fn=>themeFns.push(fn);
+const fireTheme=()=>{for(const k in colorCache)delete colorCache[k];themeFns.forEach(f=>f())};
+new MutationObserver(fireTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',fireTheme);
+function rng(seed=42){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function fit(cv){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1,w=Math.round(W*d),h=Math.round(H*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W,H}}
+function onResize(el,fn){const ro=new ResizeObserver(()=>fn());ro.observe(el);return ro}
+function fmt(v,d=0){if(!isFinite(v))return '—';return Number(v).toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:d})}
+function fmtMs(ms){if(!isFinite(ms))return '—';if(ms>=1000)return (ms/1000).toFixed(2)+' s';if(ms>=10)return Math.round(ms)+' ms';if(ms>=0.1)return ms.toFixed(1)+' ms';return Math.round(ms*1000)+' µs'}
+function quantile(arr,q){if(!arr.length)return NaN;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.ceil(q*s.length)-1))]}
+const simVisible=()=>$('#v-hoc').classList.contains('on');
+function loop({step,draw,dt=0.02,speed=1}){
+ let run=true,acc=0,last=0,sp=speed;
+ function frame(ts){const real=last?Math.min(0.1,(ts-last)/1000):0;last=ts;
+  if(run&&simVisible()){acc+=real*sp;let n=0;while(acc>=dt&&n<2000){step(dt);acc-=dt;n++}if(n>=2000)acc=0}
+  if(draw&&simVisible())draw();requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ return{get running(){return run},play(){run=true},pause(){run=false},toggle(){run=!run;return run},get speed(){return sp},set speed(v){sp=v}};
+}
+function range(box,{id,label,min,max,step=1,value,fmt:f=v=>v,hint='',onInput}){
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML=`<label for="${esc(id)}"><span>${esc(label)}</span><output id="${esc(id)}-o"></output></label><input type="range" id="${esc(id)}" min="${min}" max="${max}" step="${step}">${hint?`<p class="hint">${esc(hint)}</p>`:''}`;
+ box.appendChild(row);const inp=row.querySelector('input'),out=row.querySelector('output');
+ const set=v=>{inp.value=v;out.textContent=f(+inp.value)};set(value);
+ inp.addEventListener('input',()=>{out.textContent=f(+inp.value);onInput&&onInput(+inp.value)});
+ return{set,get:()=>+inp.value,el:inp};
+}
+function seg(box,options,value,onPick){
+ box.innerHTML=options.map(([v,l])=>`<button type="button" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+ const set=v=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.v===String(v))};set(value);
+ box.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;set(b.dataset.v);onPick(b.dataset.v)});return{set};
+}
+function tiles(box,items){box.innerHTML=items.map(([l,v,bad])=>`<div class="tile${bad?' bad':''}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}
+
+/* ---------- tiến độ (localStorage, có thể không có) ---------- */
+const KEY='lab-progress:'+data.id;
+let prog={};try{prog=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+for(const k of ['predict','incident','challenge','interview'])prog[k]=prog[k]||{};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}renderProgress()}
+function renderProgress(){
+ const n=o=>Object.keys(o).length;const parts=[];
+ if(data.predict.length)parts.push(`Dự đoán <b>${Object.values(prog.predict).filter(p=>p.ran).length}/${data.predict.length}</b>`);
+ if(data.incidents.length)parts.push(`Ca trực <b>${n(prog.incident)}/${data.incidents.length}</b>`);
+ if(data.challenges.length)parts.push(`Thử thách <b>${n(prog.challenge)}/${data.challenges.length}</b>`);
+ if(data.interview.length)parts.push(`Phỏng vấn sẵn sàng <b>${Object.values(prog.interview).filter(v=>v===3).length}/${data.interview.length}</b>`);
+ $('#labProgress').innerHTML=parts.join(' · ');
+}
+
+let api={MODEL:{},PRESETS:{},CHECKS:{},applyPreset:()=>{}};
+const VIEWS=['hoc','dieutra','doc','thuthach','phongvan','ghichu'];
+function route(){
+ const h=location.hash.slice(1);const v=VIEWS.includes(h)&&!$('#v-'+h).hidden?h:'hoc';
+ for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);
+ for(const a of $$('nav.tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
+}
+function go(view){if(location.hash==='#'+view)route();else location.hash=view;window.scrollTo(0,0)}
+function runPreset(name){if(!name)return;if(!api.PRESETS[name]){fail(`Preset "${name}" không có trong PRESETS`);return}api.applyPreset(name);go('hoc');setTimeout(()=>$('#stage')?.scrollIntoView({block:'start'}),30)}
+
+/* ---------- header ---------- */
+function renderHeader(){
+ $('#labTitle').textContent=data.title;$('#labGoal').innerHTML=data.goal||'';
+ const tier={full:'Lab đầy đủ',medium:'Lab vừa',light:'Lab nhẹ'}[data.tier]||data.tier;
+ $('#labChips').innerHTML=`<span class="chipx">${esc(tier)}</span>`+data.sources.map(s=>`<span class="chipx" title="${esc(s.path)}">${esc(s.code)}</span>`).join('')+data.related.filter(r=>/^(02|04|13)-/.test(r.href)).map(r=>`<a class="chipx" href="${esc(r.href)}">→ ${esc(r.title)}</a>`).join('');
+ const hide=(view,empty)=>{$('#v-'+view).hidden=empty;const a=$(`nav.tabs a[href="#${view}"]`);if(a)a.hidden=empty};
+ hide('dieutra',!data.incidents.length);hide('doc',!data.artifacts.length);hide('thuthach',!data.challenges.length);hide('phongvan',!data.interview.length);
+}
+
+/* ---------- dự đoán → chạy → giải thích ---------- */
+function renderPredict(){
+ const box=$('#predictBox');
+ box.innerHTML=data.predict.map((p,i)=>{const st=prog.predict[p.id];const ran=st&&st.ran;
+  return `<article class="pq" data-i="${i}"><p class="sc">${p.scenario||''}</p><h3>${i+1}. ${p.q}</h3>
+  <div class="opts">${p.options.map((o,j)=>{let c='opt';if(st&&st.choice===j)c+=ran?(j===p.answer?' right':' wrong'):' pick';if(ran&&j===p.answer)c+=' right';return `<button class="${c}" data-j="${j}" ${st?'disabled':''}>${o}</button>`}).join('')}</div>
+  ${st&&!ran?`<div class="btns" style="margin-top:8px"><button class="pri" data-run>${p.preset?'▶ Chạy kiểm chứng':'Xem đáp án'}</button></div>`:''}
+  ${ran?`<div class="why"><span class="verdict ${st.choice===p.answer?'ok':'no'}">${st.choice===p.answer?'Đúng.':'Chưa đúng.'}</span> ${p.why}<div class="btns" style="margin-top:8px">${p.preset?'<button data-run>Chạy lại kịch bản</button>':''}<button data-redo>Làm lại câu này</button></div></div>`:''}
+  </article>`}).join('')||'<p class="hint">Lab này chưa có câu dự đoán.</p>';
+}
+$('#predictBox').addEventListener('click',e=>{
+ const art=e.target.closest('.pq');if(!art)return;const p=data.predict[+art.dataset.i];
+ const o=e.target.closest('button[data-j]');
+ if(o&&!prog.predict[p.id]){prog.predict[p.id]={choice:+o.dataset.j,ran:false};save();renderPredict();return}
+ if(e.target.closest('[data-run]')){prog.predict[p.id].ran=true;save();renderPredict();if(p.preset)runPreset(p.preset);return}
+ if(e.target.closest('[data-redo]')){delete prog.predict[p.id];save();renderPredict()}
+});
+
+/* ---------- ca trực ---------- */
+let inc=null,incState=null;
+function renderIncPick(){$('#incPick').innerHTML=data.incidents.map((x,i)=>`<button data-i="${i}" aria-pressed="${inc===i}">${i+1}. ${esc(x.title)}${prog.incident[x.id]!=null?` <span class="done-mark">${prog.incident[x.id]}đ</span>`:''}</button>`).join('')}
+function openInc(i){inc=i;incState={used:[],min:0,diag:null,fix:null,lost:false};renderIncPick();renderInc()}
+function renderInc(){
+ const x=data.incidents[inc],s=incState;if(!x){$('#incBox').innerHTML='';return}
+ const opt=(kind,o,j)=>{const pick=s[kind]===j,done=s[kind]!=null,key=kind==='diag'?'diagnosis':'fix';let c='opt';if(done&&j===x[key].answer)c+=' right';else if(pick)c+=' wrong';return `<button class="${c}" data-k="${kind}" data-j="${j}" ${done||(kind==='diag'?!s.used.length:s.diag==null)?'disabled':''}>${o}</button>`};
+ let res='';
+ if(s.fix!=null){const sc=scoreInc(x,s);prog.incident[x.id]=Math.max(prog.incident[x.id]||0,sc);save();renderIncPick();
+  res=`<div class="why"><div class="score">${sc}/100 điểm · ${s.min} phút</div><p><b>Chẩn đoán:</b> ${x.diagnosis.why}</p><p><b>Cách sửa:</b> ${x.fix.why}</p><p><b>Cách senior làm:</b> ${x.debrief}</p><div class="btns"><button data-again>Làm lại ca này</button></div></div>`}
+ $('#incBox').innerHTML=`<div class="inc"><div>
+  <div class="alert"><span>CẢNH BÁO</span>${x.alert}</div><p>${x.context||''}</p>
+  <h4>Công cụ</h4><div class="tools">${x.tools.map((t,j)=>`<button data-t="${j}" class="${s.used.includes(j)?'used':''}" ${s.used.includes(j)||s.fix!=null?'disabled':''}>${esc(t.name)}<small>${t.minutes} phút</small></button>`).join('')}</div>
+  <h4>Chẩn đoán</h4><div class="opts">${x.diagnosis.options.map((o,j)=>opt('diag',o,j)).join('')}</div>
+  <h4>Cách sửa</h4><div class="opts">${x.fix.options.map((o,j)=>opt('fix',o,j)).join('')}</div>${res}
+ </div><div><h4>Nhật ký điều tra <span class="hint">· t = ${s.min} phút</span></h4><pre class="term journal">${s.used.length?s.used.map(j=>{const t=x.tools[j];return `<span class="cmd">$ ${esc(t.name)}</span>\n${esc(t.output)}${t.destructive?'\n<span class="warn">⚠ Thao tác này làm mất bằng chứng.</span>':''}`}).join('\n\n'):'Chưa chạy công cụ nào.'}</pre></div></div>`;
+}
+function scoreInc(x,s){let sc=(s.diag===x.diagnosis.answer?40:0)+(s.fix===x.fix.answer?40:0)+20;for(const j of s.used){const t=x.tools[j];if(t.destructive)sc-=15;else if(!t.useful)sc-=5}return Math.max(0,sc)}
+$('#incPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)openInc(+b.dataset.i)});
+$('#incBox').addEventListener('click',e=>{
+ const x=data.incidents[inc],s=incState;if(!x)return;
+ const t=e.target.closest('button[data-t]');if(t){const j=+t.dataset.t;s.used.push(j);s.min+=x.tools[j].minutes;renderInc();return}
+ const o=e.target.closest('button[data-k]');if(o){s[o.dataset.k]=+o.dataset.j;renderInc();return}
+ if(e.target.closest('[data-again]'))openInc(inc);
+});
+
+/* ---------- đọc output thật ---------- */
+let art=0;
+function renderArt(){
+ const a=data.artifacts[art];if(!a)return;
+ $('#artPick').innerHTML=data.artifacts.map((x,i)=>`<button data-i="${i}" aria-pressed="${i===art}">${esc(x.title)}</button>`).join('');
+ $('#artBox').innerHTML=a.lines.map((line,li)=>`<div class="aline">${line.map(([t,d],ti)=>`<span class="tok${d?' has':''}" ${d?`tabindex="0" data-l="${li}" data-t="${ti}"`:''}>${esc(t)}</span>`).join('')}</div>`).join('');
+ $('#artNote').innerHTML=a.note||'';$('#artExplain').textContent='Chọn một phần có gạch chân.';
+}
+function showTok(el){const a=data.artifacts[art];const [t,d]=a.lines[+el.dataset.l][+el.dataset.t];$$('#artBox .tok.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');$('#artExplain').innerHTML=`<code>${esc(t.trim())}</code><p>${d}</p>`}
+$('#artPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){art=+b.dataset.i;renderArt()}});
+$('#artBox').addEventListener('click',e=>{const el=e.target.closest('.tok.has');if(el)showTok(el)});
+$('#artBox').addEventListener('keydown',e=>{const el=e.target.closest('.tok.has');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showTok(el)}});
+
+/* ---------- thử thách ---------- */
+function renderCh(){
+ $('#chBox').innerHTML=data.challenges.map((c,i)=>`<article class="ch" data-i="${i}"><h3>${i+1}. ${c.goal} ${prog.challenge[c.id]?'<span class="done-mark">✓ Đã đạt</span>':''}</h3>
+ ${c.hint?`<details><summary>Gợi ý</summary><p>${c.hint}</p></details>`:''}
+ <div class="btns" style="margin-top:8px"><button data-go>Mở mô phỏng</button><button class="pri" data-check>Kiểm tra</button></div><div class="res"></div></article>`).join('');
+}
+$('#chBox').addEventListener('click',e=>{
+ const box=e.target.closest('.ch');if(!box)return;const c=data.challenges[+box.dataset.i];
+ if(e.target.closest('[data-go]')){go('hoc');return}
+ if(e.target.closest('[data-check]')){const fn=api.CHECKS[c.check];if(!fn){fail(`CHECKS.${c.check} chưa được định nghĩa`);return}
+  let r;try{r=fn()}catch(err){fail('Lỗi trong CHECKS.'+c.check+': '+err.message);return}
+  if(r.ok){prog.challenge[c.id]=true;save()}
+  box.querySelector('.res').innerHTML=`<div class="why"><span class="verdict ${r.ok?'ok':'no'}">${r.ok?'Đạt.':'Chưa đạt.'}</span> ${esc(r.msg||'')}${r.ok?`<p>${c.why}</p>`:''}</div>`;
+  if(r.ok)box.querySelector('h3').insertAdjacentHTML('beforeend',' <span class="done-mark">✓ Đã đạt</span>')}
+});
+
+/* ---------- phỏng vấn ---------- */
+function renderIv(){
+ $('#ivBox').innerHTML=data.interview.map((q,i)=>{const r=prog.interview[i];return `<article class="iq" data-i="${i}"><div class="ids">${q.ids.map(x=>`<span>${esc(x)}</span>`).join('')}</div><h3>${q.q}</h3>
+ <div class="btns" style="margin-top:8px"><button data-show>Xem ý chính</button>${q.lab?`<button data-open>Mở thí nghiệm liên quan</button>`:''}</div>
+ <ul hidden>${q.points.map(p=>`<li>${p}</li>`).join('')}</ul>
+ <div class="btns rate" style="margin-top:6px">${[[1,'Chưa vững'],[2,'Tạm ổn'],[3,'Sẵn sàng']].map(([v,l])=>`<button data-r="${v}" aria-pressed="${r===v}">${l}</button>`).join('')}</div></article>`}).join('');
+}
+$('#ivBox').addEventListener('click',e=>{
+ const box=e.target.closest('.iq');if(!box)return;const i=+box.dataset.i,q=data.interview[i];
+ if(e.target.closest('[data-show]')){const ul=box.querySelector('ul');ul.hidden=!ul.hidden;return}
+ if(e.target.closest('[data-open]')){if(q.preset)runPreset(q.preset);else go(q.lab);return}
+ const r=e.target.closest('[data-r]');if(r){prog.interview[i]=+r.dataset.r;save();for(const b of box.querySelectorAll('[data-r]'))b.setAttribute('aria-pressed',b===r)}
+});
+
+/* ---------- ghi chú ---------- */
+function renderNotes(){
+ const link=s=>/^https?:\/\//.test(s)?`<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`:esc(s);
+ $('#corrBox').innerHTML=data.corrections.length?`<div class="scroll"><table><thead><tr><th>Chỗ trong bài</th><th>Bài viết nói</th><th>Thực tế</th><th>Nguồn</th></tr></thead><tbody>${data.corrections.map(c=>`<tr><td>${esc(c.where)}</td><td>${c.claim}</td><td>${c.fix}</td><td>${link(c.source)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Đã kiểm chứng, không thấy chỗ sai đáng kể.</p>';
+ const M=api.MODEL;const keys=Object.keys(M);
+ $('#modelBox').innerHTML=keys.length?`<table><thead><tr><th>Hằng số</th><th>Giá trị</th><th>Ý nghĩa</th><th>Căn cứ</th></tr></thead><tbody>${keys.map(k=>`<tr><td><code>${esc(k)}</code></td><td>${esc(M[k].v)}${M[k].unit?' '+esc(M[k].unit):''}</td><td>${esc(M[k].what)}</td><td>${esc(M[k].basis)}</td></tr>`).join('')}</tbody></table>`:'<p>Lab này không có mô hình số.</p>';
+ $('#srcBox').innerHTML=`<ul>${data.sources.map(s=>`<li><b>${esc(s.code)}</b> · <code>${esc(s.path)}</code></li>`).join('')}${data.refs.map(s=>`<li>Tham khảo: <b>${esc(s.code)}</b> · <code>${esc(s.path)}</code>${s.sections?' ('+esc(s.sections)+')':''}</li>`).join('')}</ul>`;
+}
+
+/* ---------- khởi động ---------- */
+function start(labApi){
+ api=Object.assign(api,labApi);
+ for(const p of data.predict)if(p.preset&&!api.PRESETS[p.preset])fail(`predict ${p.id}: preset "${p.preset}" không có trong PRESETS`);
+ for(const c of data.challenges)if(!api.CHECKS[c.check])fail(`challenge ${c.id}: CHECKS.${c.check} chưa được định nghĩa`);
+ renderHeader();renderPredict();renderIncPick();if(data.incidents.length)openInc(0);renderArt();renderCh();renderIv();renderNotes();renderProgress();route();
+}
+addEventListener('hashchange',route);
+function transport(ctl,{reset,speeds=[[0.5,'0.5×'],[1,'1×'],[2,'2×'],[5,'5×']]}={}){
+ const bp=$('#btnPlay');if(bp)bp.addEventListener('click',()=>{bp.textContent=ctl.toggle()?'Tạm dừng':'Tiếp tục'});
+ const br=$('#btnReset');if(br&&reset)br.addEventListener('click',()=>{reset();ctl.play();if(bp)bp.textContent='Tạm dừng'});
+ const sg=$('#speedSeg');if(sg)seg(sg,speeds,ctl.speed,v=>ctl.speed=+v);
+}
+window.Lab={$,$$,esc,data,color,onTheme,rng,fit,onResize,fmt,fmtMs,quantile,loop,range,seg,tiles,transport,go,start,fail};
+})();
+</script>
+
+<!-- ================= SCRIPT RIÊNG CỦA LAB W01-L13 ================= -->
+<script>
+{
+const {$,$$,esc,color,onTheme,rng,fit,onResize,fmtMs,quantile,loop,range,seg,tiles,transport,start}=Lab;
+
+const copyText=(txt,btn)=>{
+ try{navigator.clipboard.writeText(txt).then(()=>{const o=btn.textContent;btn.textContent='Đã copy';setTimeout(()=>btn.textContent=o,1400)},()=>{btn.textContent='Lỗi copy'})}
+ catch(e){btn.textContent='Lỗi copy'}
+};
+
+/* ================= HẰNG SỐ MÔ HÌNH ================= */
+const MODEL={
+ TICK:{v:0.02,unit:'s',what:'Bước thời gian mô phỏng heap',basis:'Đủ mịn để bắt các pha Young/Mixed/ZGC'},
+ SURV_RATE:{v:0.06,unit:'',what:'Tỷ lệ object sống sót sau Young GC (~6%)',basis:'Giả thuyết thế hệ yếu (generational hypothesis: >90% chết trẻ)'},
+ G1_COPY_MS:{v:0.20,unit:'ms/MB',what:'Thời gian copy 1 MB live object ở G1',basis:'Ước lượng để thể hiện xu hướng pause ∝ live copied'},
+ PAR_COPY_MS:{v:0.12,unit:'ms/MB',what:'Thời gian copy 1 MB live object ở ParallelGC',basis:'Parallel không có barrier/RSet phức tạp nên copy nhanh hơn G1'},
+ FULL_MS_PER_MB:{v:1.20,unit:'ms/MB',what:'Thời gian nén 1 MB live data khi Full GC',basis:'Full GC mark-compact toàn heap chậm hơn nhiều lần Young GC'},
+ MIXED_LIVE_CAP:{v:85,unit:'%',what:'Ngưỡng liveness tối đa để Old region làm ứng viên Mixed GC',basis:'G1MixedGCLiveThresholdPercent=85 (mặc định JDK 17)'},
+ G1_WASTE_PCT:{v:5,unit:'%',what:'Bỏ qua Mixed GC nếu tổng rác ứng viên < 5% heap',basis:'G1HeapWastePercent=5 (mặc định JDK 17)'},
+ G1_MIXED_TARGET:{v:8,unit:'lượt',what:'Số lượt Mixed GC tối đa sau mỗi chu kỳ marking',basis:'G1MixedGCCountTarget=8 (mặc định JDK 17)'},
+ OLD_DECAY_S:{v:20,unit:'s',what:'Hằng số thời gian suy giảm dữ liệu tạm ở Old (G1/Parallel)',basis:'Ước lượng để Old sinh rác dần cho Mixed GC'},
+ ZGC_DECAY_S:{v:8,unit:'s',what:'Hằng số thời gian suy giảm dữ liệu tạm ở ZGC',basis:'Ước lượng tốc độ chết object trên ZGC non-generational JDK 17'},
+ CONC_CPU_FRAC:{v:0.25,unit:'',what:'Tỉ lệ CPU nền cho concurrent GC threads khi cycle chạy',basis:'Ước lượng ~25% CPU trong lúc concurrent mark/relocate'},
+ REQ_BASE_MS:{v:25,unit:'ms',what:'Latency nền của 1 request khi không gặp GC pause',basis:'Giá trị minh hoạ để tính P99 latency request'},
+ REQ_GAP_MS:{v:5,unit:'ms',what:'Khoảng cách giữa 2 request đến (200 req/s)',basis:'Giá trị minh hoạ cho cửa sổ phân vị 60 giây'},
+ GC_MEM_RATIO:{v:0.045,unit:'',what:'Bộ nhớ native cho cấu trúc nội bộ GC (~4.5% heap)',basis:'Ước lượng RSet/bitmap G1 trong NMT summary'}
+};
+
+/* ================= PRESETS (CHỈ THAM SỐ ĐẦU VÀO) ================= */
+const PRESETS={
+ healthy:{kind:'heap',label:'Khỏe mạnh',gc:'g1',heap:2048,region:1,alloc:300,live:400,leak:0,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Baseline khỏe mạnh.</b> Young GC đều vài ms, thỉnh thoảng concurrent mark + Mixed GC, không Full GC. Luôn đo baseline này trước khi chạm vào bất kỳ flag nào.'},
+ heap8g:{kind:'heap',label:'Tăng Xmx lên 8 GB',gc:'g1',heap:8192,region:4,alloc:600,live:1500,leak:0,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Scenario 1 / Q6.</b> Tăng heap lên 8 GB và giữ <code>MaxGCPauseMillis=200</code> → G1 nới rộng Eden → GC thưa hơn nhưng mỗi pause tiến sát 200 ms.'},
+ target50:{kind:'heap',label:'Giảm target → 50 ms',gc:'g1',heap:8192,region:4,alloc:600,live:1500,leak:0,humKB:0,humRate:30,target:50,ihop:45,story:'<b>Đổi đúng 1 flag từ 8 GB:</b> hạ <code>MaxGCPauseMillis</code> từ 200 → 50 ms. G1 tự co Eden lại: pause ngắn đi, GC dày hơn.'},
+ humongous:{kind:'heap',label:'Humongous JSON 1.5 MB',gc:'g1',heap:4096,region:2,alloc:200,live:1200,leak:0,humKB:1536,humRate:40,target:200,ihop:45,story:'<b>Case 6.1.</b> Buffer 1.5 MB ≥ 50% region 2 MB → humongous (tím), chiếm 2 region liền nhau trong Old và kích hoạt <code>Concurrent Start (G1 Humongous Allocation)</code> liên tục.'},
+ humongousFix:{kind:'heap',label:'Fix humongous (region 4m)',gc:'g1',heap:4096,region:4,alloc:200,live:1200,leak:0,humKB:1536,humRate:40,target:200,ihop:45,story:'<b>Đổi đúng 1 flag:</b> <code>G1HeapRegionSize</code> 2 MB → 4 MB. Ngưỡng 50% tăng thành 2 MB → buffer 1.5 MB trở về Eden bình thường.'},
+ leak:{kind:'heap',label:'Memory leak',gc:'g1',heap:2048,region:1,alloc:300,live:900,leak:15,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Câu Q3.</b> Old đầy dần phần đậm (sống) thay vì phần nhạt (rác). Mixed GC không thu được gì → Full GC liên tục thu rất ít → OOM.'},
+ leakBigHeap:{kind:'heap',label:'Leak + tăng heap 4 GB',gc:'g1',heap:4096,region:2,alloc:300,live:900,leak:15,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Anti-pattern: tăng heap khi đang leak.</b> Chỉ kéo dài thời gian đến lúc OOM, còn mỗi lần Full GC trước khi chết lại dài gấp đôi vì nhiều live data hơn.'},
+ zgcTrade:{kind:'heap',label:'ZGC cho trading',gc:'zgc',heap:4096,region:2,alloc:600,live:1200,leak:0,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Scenario 3.</b> Pause STW của ZGC ở mức vài chục µs bất kể cỡ heap, đổi lại tốn CPU nền cho concurrent GC.'},
+ zgcStall:{kind:'heap',label:'ZGC allocation stall',gc:'zgc',heap:1024,region:2,alloc:800,live:600,leak:0,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Điểm yếu ZGC:</b> heap headroom quá hẹp so với tốc độ cấp phát → xuất hiện <code>Allocation Stall</code> (cam) chặn thread hàng chục ms.'},
+ parallelBatch:{kind:'heap',label:'Batch với ParallelGC',gc:'par',heap:2048,region:2,alloc:900,live:700,leak:0,humKB:0,humRate:30,target:200,ihop:45,story:'<b>Throughput trước tiên.</b> Young cố định 1/3 heap, không có pause target; Old đầy → Full GC dài. Hợp batch/ETL, không hợp API latency thấp.'},
+ spLoop:{kind:'safepoint',loop:true,touch:false,cfs:false,work:12},
+ flBias:{kind:'flame',mode:'cpu',bias:1,ver:0},
+ flWall:{kind:'flame',mode:'wall',bias:0,ver:0},
+ flRegress:{kind:'flame',mode:'cpu',bias:0,ver:1},
+ memCase63:{kind:'memory',limit:1024,mode:'xmx',xmx:512,pct:75,thr:400,xss:2,touch:100,meta:120,code:80,direct:0},
+ memPct100:{kind:'memory',limit:2048,mode:'pct',xmx:2048,pct:100,thr:200,xss:2,touch:30,meta:150,code:70,direct:64},
+ jitColdReady:{kind:'jit',ready:60,warm:false,tier:true,cache:240,need:120},
+ jitCacheFull:{kind:'jit',ready:30,warm:true,tier:true,cache:64,need:160}
+};
+
+/* ================= 1. HEAP & GC SIMULATOR ================= */
+const P={gc:'g1',heap:2048,region:1,alloc:300,live:400,leak:0,humKB:0,humRate:30,target:200,ihop:45};
+const S={};
+let R=rng(13),freezeUntil=0,histAcc=0,lastLogV=-1,curPreset='healthy';
+const autoRegion=heap=>Math.min(32,Math.max(1,2**Math.round(Math.log2(heap/2048))));
+const cnt=t=>{let n=0;for(const r of S.reg)if(r.t===t)n++;return n};
+function freeIdx(){const N=S.N;for(let k=0;k<N;k++){const i=(S.fp+k)%N;if(S.reg[i].t==='F'){S.fp=(i+1)%N;return i}}return -1}
+const blank=r=>{r.t='F';r.u=0;r.lp=0;r.lm=0;r.die=0};
+function newR(i,t){const r=S.reg[i];blank(r);r.t=t;return r}
+function liveOf(r){if(r.t==='E')return r.lp+(r.u-r.lp)*MODEL.SURV_RATE.v;if(r.t==='H'||r.t==='C')return r.die>S.t?r.u:0;if(r.t==='F')return 0;return r.lp+r.lm}
+const usedMB=()=>{let u=0;for(const r of S.reg)if(r.t!=='F')u+=r.u;return u};
+const liveMB=()=>{let u=0;for(const r of S.reg)u+=liveOf(r);return u};
+const oldOcc=()=>{let n=0;for(const r of S.reg)if(r.t==='O'||r.t==='H'||r.t==='C'||r.t==='Z')n++;return n/S.N*100};
+const garb=i=>{const r=S.reg[i];return r.u-r.lp-r.lm};
+function place(t,mb,kind){const key=t==='S'?'sc':'oc';while(mb>1e-9){let i=S[key],r=i>=0?S.reg[i]:null;if(!r||r.t!==t||r.u>=S.R-1e-9){i=freeIdx();if(i<0)return mb;r=newR(i,t);S[key]=i}const a=Math.min(mb,S.R-r.u);r.u+=a;if(kind==='p')r.lp+=a;else r.lm+=a;mb-=a}return 0}
+const fm=v=>Math.round(v)+'M';
+function addLog(msg,k,tag){S.logs.push({s:`[${S.t.toFixed(3)}s][info][${tag||'gc'}] ${msg}`,k:k||'info'});if(S.logs.length>200)S.logs.splice(0,40);S.logV++}
+function triggerFreeze(ms,k){
+ if(!$('#stwChk').checked)return;
+ const real=ms/(loopCtl?loopCtl.speed:1);
+ if(real<25)return;
+ const dur=Math.min(5000,real);
+ freezeUntil=performance.now()+dur;
+ $('#stwTitle').textContent=k==='stall'?'ALLOCATION STALL':k==='full'?'FULL GC · STOP THE WORLD':'STOP THE WORLD';
+ $('#stwSub').textContent=`${fmtMs(ms)} — ứng dụng tạm dừng xử lý request`;
+ $('#stwOv').className='stw-ov on'+(k==='full'||k==='stall'?'':' soft');
+}
+function addPause(ms,k,label,b,a,id){
+ S.pauses.push({t:S.t,ms,k});
+ if(S.pauses.length>600)S.pauses.splice(0,150);
+ const gid=id??++S.gcId;
+ addLog(`GC(${gid}) ${label}${b!=null?` ${fm(b)}->${fm(a)}(${P.heap}M)`:''} ${ms.toFixed(3)}ms`,k);
+ if(k==='full'||k==='stall'||ms>=40)triggerFreeze(ms,k);
+ return gid;
+}
+function pushHist(){
+ let y=0,o=0,h=0;
+ for(const r of S.reg){if(r.t==='E'||r.t==='S')y+=r.u;else if(r.t==='H'||r.t==='C')h+=r.u;else if(r.t==='O'||r.t==='Z')o+=r.u}
+ S.hist.push({t:S.t,y,o,h});
+ while(S.hist.length&&S.hist[0].t<S.t-65)S.hist.shift();
+}
+function resetHeap(){
+ R=rng(13);freezeUntil=0;histAcc=0;lastLogV=-1;
+ $('#stwOv').className='stw-ov';
+ const N=Math.max(16,Math.round(P.heap/P.region));
+ Object.assign(S,{N,R:P.heap/N,reg:Array.from({length:N},()=>({t:'F',u:0,lp:0,lm:0,die:0})),t:0,gcId:-1,pauses:[],hist:[],logs:[],logV:0,cur:-1,sc:-1,oc:-1,fp:0,mark:null,mixedLeft:0,cands:[],candTotal:0,pendingCS:false,prepare:false,conc:0,full:0,humN:0,humAcc:0,zc:null,stallAt:null,stallT:0,oom:false,markId:0});
+ if(P.gc==='par'){S.youngMax=Math.round(N/3);S.edenMax=Math.max(2,Math.round(S.youngMax*0.8))}
+ else S.edenMax=Math.max(2,Math.round(N*0.15));
+ place(P.gc==='zgc'?'Z':'O',Math.min(P.live,P.heap*0.8),'p');S.oc=-1;
+ const nm={g1:'G1',zgc:'The Z Garbage Collector',par:'Parallel'}[P.gc];
+ addLog(`Using ${nm}`,'info','gc,init');
+ addLog(`Heap Max Capacity: ${P.heap}M`,'info','gc,init');
+ if(P.gc==='g1')addLog(`Heap Region Size: ${P.region}M`,'info','gc,init');
+ $('#stageTitle').textContent=P.gc==='g1'?`G1 · heap ${P.heap>=1024?P.heap/1024+' GB':P.heap+' MB'} = ${N} region × ${P.region} MB`:P.gc==='zgc'?`ZGC · heap ${P.heap>=1024?P.heap/1024+' GB':P.heap+' MB'}, ${N} page`:`ParallelGC · heap ${P.heap>=1024?P.heap/1024+' GB':P.heap+' MB'}`;
+ $('#oomOv').hidden=true;
+ pushHist();buildHeapLegend();updateLiveCmd();
+}
+function doOom(){if(S.oom)return;S.oom=true;addLog('java.lang.OutOfMemoryError: Java heap space','err','gc');addLog('Terminating due to java.lang.OutOfMemoryError: Java heap space','err','gc');$('#oomOv').hidden=false}
+function adaptEden(ms){
+ const f=Math.max(0.7,Math.min(1.45,P.target*0.85/ms));
+ const minE=Math.max(2,Math.round(S.N*0.05)),maxE=Math.max(minE,Math.round(S.N*0.6));
+ const e=Math.round(Math.max(minE,Math.min(maxE,S.edenMax*f)));
+ const avail=cnt('F')-Math.round(S.N*0.1);
+ S.edenMax=Math.max(2,Math.min(e,Math.max(2,avail)));
+}
+function checkIHOP(){if(!S.mark&&!S.pendingCS&&S.mixedLeft===0&&!S.prepare&&oldOcc()>P.ihop)S.pendingCS=true}
+function youngGC(cause){
+ const g1=P.gc==='g1';const b=usedMB();let eU=0,eP=0,sP=0,sM=0;
+ for(const r of S.reg){if(r.t==='E'){eU+=r.u;eP+=r.lp}else if(r.t==='S'){sP+=r.lp;sM+=r.lm}}
+ const nP=eP,nM=(eU-eP)*MODEL.SURV_RATE.v;const cs=g1&&S.pendingCS;const doMixed=g1&&S.mixedLeft>0&&!S.prepare;
+ const copyMs=g1?MODEL.G1_COPY_MS.v:MODEL.PAR_COPY_MS.v;
+ const base=0.8+(nP+nM+sP+sM)*copyMs+S.N*(g1?0.002:0.0005);const mixed=[];
+ if(doMixed){let budget=P.target*0.9-base;const per=Math.max(1,Math.ceil(S.candTotal/MODEL.G1_MIXED_TARGET.v));
+  while(S.cands.length&&mixed.length<per){const i=S.cands[0],r=S.reg[i];if(r.t!=='O'){S.cands.shift();continue}const cost=(r.lp+r.lm)*MODEL.G1_COPY_MS.v+0.05;if(mixed.length&&cost>budget)break;budget-=cost;mixed.push(i);S.cands.shift()}}
+ let mP=0,mM=0;for(const i of mixed){mP+=S.reg[i].lp;mM+=S.reg[i].lm}
+ const need=Math.ceil((nP+nM)/S.R)+Math.ceil((sP+sM+mP+mM)/S.R)+1;const exhausted=cnt('F')<need;
+ for(const r of S.reg){if(r.t==='E'||r.t==='S')blank(r);else if(g1&&(r.t==='H'||r.t==='C')&&r.die<=S.t)blank(r)}
+ for(const i of mixed)blank(S.reg[i]);
+ S.cur=-1;S.sc=-1;
+ const sl=place('S',nP,'p')+place('S',nM,'m');
+ const lost=place('O',sP+mP+Math.min(sl,nP),'p')+place('O',sM+mM+Math.max(0,sl-nP),'m');
+ const copied=nP+nM+sP+sM+mP+mM;
+ const ms=(0.8+copied*copyMs+S.N*(g1?0.002:0.0005)+(cs?1.5:0))*(exhausted?1.8:1)*(0.9+R()*0.2);
+ let label,k='young';
+ if(g1){const t=doMixed?'Mixed':S.prepare?'Prepare Mixed':cs?'Concurrent Start':'Normal';label=`Pause Young (${t}) (${cause||'G1 Evacuation Pause'})`;k=doMixed?'mixed':cs?'cs':'young';S.prepare=false}
+ else label='Pause Young (Allocation Failure)';
+ if(exhausted)addLog('To-space exhausted','warn','gc');
+ addPause(ms,k,label,b,usedMB());
+ pushHist();
+ if(doMixed){S.mixedLeft--;const rec=S.cands.reduce((s,i)=>s+(S.reg[i].t==='O'?garb(i):0),0);if(S.mixedLeft<=0||!S.cands.length||rec<P.heap*MODEL.G1_WASTE_PCT.v/100){S.mixedLeft=0;S.cands=[]}}
+ if(cs){S.pendingCS=false;S.markId=++S.gcId;S.mark={start:S.t,dur:0.5+liveMB()/900};addLog(`GC(${S.markId}) Concurrent Mark Cycle`,'cs','gc')}
+ if(g1)adaptEden(ms);
+ if(lost>0||(exhausted&&cnt('F')<S.N*0.05))fullGC(g1?'G1 Compaction Pause':'Ergonomics');
+ else if(!g1&&cnt('O')>=S.N-S.youngMax-1)fullGC('Ergonomics');
+ if(g1&&!S.oom)checkIHOP();
+}
+function fullGC(cause){
+ const b=usedMB();let lp=0,lm=0;
+ for(const r of S.reg){if(r.t==='H'||r.t==='C'){if(r.die<=S.t)blank(r);continue}if(r.t==='F')continue;if(r.t==='E'){lp+=r.lp;lm+=(r.u-r.lp)*MODEL.SURV_RATE.v}else{lp+=r.lp;lm+=r.lm}blank(r)}
+ S.cur=S.sc=S.oc=-1;S.fp=0;
+ const t=P.gc==='zgc'?'Z':'O';const left=place(t,lp,'p')+place(t,lm,'m');
+ const ms=(20+(lp+lm)*MODEL.FULL_MS_PER_MB.v)*(0.9+R()*0.2);S.full++;
+ addPause(ms,'full',`Pause Full (${cause})`,b,usedMB());
+ pushHist();
+ Object.assign(S,{mark:null,mixedLeft:0,cands:[],pendingCS:false,prepare:false});
+ if(P.gc==='g1')S.edenMax=Math.max(2,Math.min(S.edenMax,cnt('F')-Math.round(S.N*0.1)));
+ if(left>0||cnt('F')<Math.max(2,S.N*0.02))doOom();
+}
+function markStep(dt){
+ if(!S.mark)return;S.conc+=dt*MODEL.CONC_CPU_FRAC.v;
+ if(S.t<S.mark.start+S.mark.dur)return;
+ const b=usedMB();
+ for(const r of S.reg){if(r.t==='O'&&r.lp+r.lm<0.001*S.R)blank(r);else if((r.t==='H'||r.t==='C')&&r.die<=S.t)blank(r)}
+ addPause(2+liveMB()*0.004,'remark','Pause Remark',b,usedMB(),S.markId);
+ const c=[];S.reg.forEach((r,i)=>{if(r.t==='O'&&(r.lp+r.lm)/S.R<MODEL.MIXED_LIVE_CAP.v/100&&i!==S.oc)c.push(i)});
+ c.sort((a,b)=>garb(b)-garb(a));const rec=c.reduce((s,i)=>s+garb(i),0);
+ addPause(0.3+S.N*0.0004,'remark','Pause Cleanup',usedMB(),usedMB(),S.markId);
+ S.mark=null;
+ if(rec>=P.heap*MODEL.G1_WASTE_PCT.v/100&&c.length){S.cands=c;S.candTotal=c.length;S.mixedLeft=MODEL.G1_MIXED_TARGET.v;S.prepare=true}
+ else{S.logs.push({s:`# [ghi chú mô phỏng] bỏ qua Mixed GC vì chỉ có ${Math.round(rec)}M rác (< G1HeapWastePercent 5%)`,k:'note'});S.logV++}
+}
+function allocEden(a,lk){
+ while(a>1e-9&&!S.oom){
+  let r=S.cur>=0?S.reg[S.cur]:null;
+  if(!r||r.t!=='E'||r.u>=S.R-1e-9){
+   if(cnt('E')>=S.edenMax)youngGC();
+   let i=freeIdx();
+   if(i<0&&cnt('E')>0){youngGC();i=freeIdx()}
+   if(i<0){fullGC(P.gc==='g1'?'G1 Compaction Pause':'Ergonomics');i=freeIdx()}
+   if(i<0||S.oom){doOom();return}
+   r=newR(i,'E');S.cur=i;
+  }
+  const take=Math.min(a,S.R-r.u),f=take/a,l=lk*f;r.u+=take;r.lp+=l;lk-=l;a-=take;
+ }
+}
+function findRun(n){let run=0;for(let i=0;i<S.N;i++){if(S.reg[i].t==='F'){if(++run===n)return i-n+1}else run=0}return -1}
+function allocHum(mb){
+ const n=Math.ceil(mb/S.R);let i=findRun(n);
+ if(i<0){youngGC('G1 Humongous Allocation');i=findRun(n)}
+ if(i<0&&!S.oom){fullGC('G1 Compaction Pause');i=findRun(n)}
+ if(i<0){doOom();return}
+ let rem=mb;for(let k=0;k<n;k++){const r=newR(i+k,k?'C':'H');r.u=Math.min(S.R,rem);rem-=r.u;r.die=S.t+0.4}
+ S.humN++;
+ if(!S.mark&&S.mixedLeft===0&&!S.prepare&&oldOcc()>P.ihop){S.pendingCS=true;youngGC('G1 Humongous Allocation')}
+}
+function zp(label,ms){S.pauses.push({t:S.t,ms,k:'zgc'});addLog(`GC(${S.zc.id}) ${label} ${ms.toFixed(3)}ms`,'zgc','gc,phases')}
+function zStart(cause){S.zc={start:S.t,dur:0.3+liveMB()/1500,cause,b:usedMB(),id:++S.gcId,me:0};zp('Pause Mark Start',0.02+R()*0.08)}
+function zEnd(){
+ const z=S.zc;let lp=0,lm=0;
+ S.reg.forEach((r,i)=>{if(r.t==='Z'&&i!==S.cur&&(r.lp+r.lm)/S.R<0.75){lp+=r.lp;lm+=r.lm;blank(r)}});
+ S.oc=-1;const left=place('Z',lp,'p')+place('Z',lm,'m');
+ const a=usedMB();
+ addLog(`GC(${z.id}) Garbage Collection (${z.cause}) ${fm(z.b)}(${Math.round(z.b/P.heap*100)}%)->${fm(a)}(${Math.round(a/P.heap*100)}%)`,'zgc','gc');
+ pushHist();
+ if(S.stallAt!=null){const ms=(S.t-S.stallAt)*1000;S.pauses.push({t:S.stallAt,ms,k:'stall'});addLog(`Allocation Stall (http-nio-8080-exec-1) ${ms.toFixed(3)}ms`,'stall','gc');triggerFreeze(ms,'stall');S.stallAt=null}
+ S.zc=null;
+ if(left>0||cnt('F')<1)doOom();
+}
+function zStep(dt){
+ if(!S.zc){const d=0.3+liveMB()/1500;if(cnt('F')*S.R<P.alloc*d*2+P.heap*0.1)zStart('Allocation Rate');return}
+ S.conc+=dt*MODEL.CONC_CPU_FRAC.v;const z=S.zc,e=S.t-z.start;
+ if(!z.me&&e>=z.dur*0.6){z.me=1;zp('Pause Mark End',0.03+R()*0.08);zp('Pause Relocate Start',0.02+R()*0.05)}
+ if(e>=z.dur)zEnd();
+}
+function zAlloc(a,lk){
+ if(S.stallAt!=null)return;
+ while(a>1e-9){
+  let r=S.cur>=0?S.reg[S.cur]:null;
+  if(!r||r.t!=='Z'||r.u>=S.R-1e-9){const i=freeIdx();if(i<0){if(!S.zc)zStart('Allocation Stall');S.stallAt=S.t;return}r=newR(i,'Z');S.cur=i}
+  const take=Math.min(a,S.R-r.u),f=take/a,l=lk*f;r.u+=take;r.lp+=l;r.lm+=(take-l)*0.02;lk-=l;a-=take;
+ }
+}
+function stepHeap(dt){
+ if(S.oom)return;
+ if(performance.now()<freezeUntil)return;
+ if($('#stwOv').classList.contains('on'))$('#stwOv').className='stw-ov';
+ S.t+=dt;histAcc+=dt;
+ const k=Math.exp(-dt/MODEL.OLD_DECAY_S.v),kz=Math.exp(-dt/MODEL.ZGC_DECAY_S.v);
+ for(const r of S.reg)if(r.lm>0){if(r.t==='O')r.lm*=k;else if(r.t==='Z')r.lm*=kz}
+ if(P.gc==='g1')markStep(dt);else if(P.gc==='zgc')zStep(dt);
+ if(S.oom)return;
+ if(P.gc==='zgc'){zAlloc(P.alloc*dt,P.leak*dt);if(S.stallAt!=null)S.stallT+=dt}else allocEden(P.alloc*dt,P.leak*dt);
+ if(P.humKB>0&&!S.oom){S.humAcc+=P.humRate*dt;while(S.humAcc>=1&&!S.oom){S.humAcc--;const mb=P.humKB/1024;if(P.gc==='g1'&&mb>=S.R/2)allocHum(mb);else if(P.gc==='zgc')zAlloc(mb,0);else allocEden(mb,0)}}
+ if(histAcc>=0.25){histAcc=0;pushHist()}
+}
+
+const KCOL={young:'eden',cs:'blue',mixed:'surv',remark:'mute',full:'red',zgc:'blue',stall:'orange'};
+const KNAME={young:'Young',cs:'Concurrent Start',mixed:'Mixed',remark:'Remark/Cleanup',full:'Full GC',zgc:'ZGC pause',stall:'Allocation stall'};
+function buildHeapLegend(){
+ const items=P.gc==='zgc'?[['free','Trống'],['old','Page: đậm = sống, nhạt = rác']]:[['free','Trống'],['eden','Eden'],['surv','Survivor'],['old','Old: đậm = sống, nhạt = rác']];
+ if(P.gc==='g1')items.push(['hum','Humongous'],['red','Viền đỏ = ứng viên Mixed GC']);
+ $('#heapLegend').innerHTML=items.map(([c,n])=>`<span><i style="background:var(--${c})"></i>${n}</span>`).join('');
+ const ks=P.gc==='g1'?['young','cs','mixed','remark','full']:P.gc==='zgc'?['zgc','stall']:['young','full'];
+ $('#pauseLegend').innerHTML=ks.map(k=>`<span><i style="background:var(--${KCOL[k]})"></i>${KNAME[k]}</span>`).join('')+(P.gc==='g1'?'<span><i style="background:transparent;border-top:2px dashed var(--red);height:0;border-radius:0"></i>MaxGCPauseMillis</span>':'');
+}
+function drawGrid(){
+ const cv=$('#grid');const W=cv.parentElement.clientWidth;if(!W)return;const N=S.N;
+ let c=Math.floor(Math.sqrt(W*W*0.52/N));c=Math.max(3,Math.min(36,c));const cols=Math.max(1,Math.floor(W/c));const rows=Math.ceil(N/cols);const H=rows*c;
+ cv.style.height=H+'px';const {g}=fit(cv);g.clearRect(0,0,W,H);const gap=c>=6?1:0,s=c-gap;
+ const cand=S.mixedLeft>0||S.prepare?new Set(S.cands):null;
+ const cFree=color('free'),cOld=color('old'),cEden=color('eden'),cSurv=color('surv'),cHum=color('hum'),cRed=color('red');
+ for(let i=0;i<N;i++){const r=S.reg[i];const x=(i%cols)*c,y=Math.floor(i/cols)*c;
+  g.fillStyle=cFree;g.fillRect(x,y,s,s);if(r.t==='F')continue;
+  const fr=Math.min(1,r.u/S.R),h=fr*s;
+  if(r.t==='O'||r.t==='Z'){const lv=Math.min(1,(r.lp+r.lm)/S.R)*s;g.globalAlpha=0.32;g.fillStyle=cOld;g.fillRect(x,y+s-h,s,h);g.globalAlpha=1;g.fillRect(x,y+s-lv,s,lv)}
+  else{g.fillStyle=r.t==='E'?cEden:r.t==='S'?cSurv:cHum;if((r.t==='H'||r.t==='C')&&r.die<=S.t)g.globalAlpha=0.35;g.fillRect(x,y+s-h,s,h);g.globalAlpha=1;if(r.t==='H'||r.t==='C'){g.strokeStyle=cHum;g.lineWidth=1;if(s>5)g.strokeRect(x+.5,y+.5,s-1,s-1)}}
+  if(cand&&r.t==='O'&&cand.has(i)&&s>4){g.strokeStyle=cRed;g.lineWidth=Math.min(2,s/4);g.strokeRect(x+1,y+1,s-2,s-2)}
+ }
+}
+function drawHeapChart(){
+ const cv=$('#hc');if(!cv.clientWidth)return;const {g,W,H}=fit(cv);g.clearRect(0,0,W,H);
+ const L=W<380?38:48,Rg=8,T=12,B=22;const t1=Math.max(60,S.t),t0=t1-60;
+ const x=t=>L+(t-t0)/60*(W-L-Rg),y=mb=>T+(H-T-B)*(1-Math.min(1,mb/P.heap));
+ g.font='11px Inter,sans-serif';g.textBaseline='middle';
+ for(const f of [0,0.5,1]){const yy=y(P.heap*f);g.strokeStyle=color('line');g.beginPath();g.moveTo(L,yy);g.lineTo(W-Rg,yy);g.stroke();g.fillStyle=color('mute');g.textAlign='right';g.fillText(f?Math.round(P.heap*f)+'M':'0',L-5,yy)}
+ const pts=S.hist.filter(p=>p.t>=t0-1);
+ const area=(fn,col)=>{if(pts.length<2)return;g.beginPath();g.moveTo(x(Math.max(t0,pts[0].t)),y(0));for(const p of pts)g.lineTo(x(Math.max(t0,p.t)),y(fn(p)));g.lineTo(x(pts[pts.length-1].t),y(0));g.closePath();g.fillStyle=col;g.fill()};
+ area(p=>p.o+p.h+p.y,color('eden'));area(p=>p.o+p.h,color('hum'));area(p=>p.o,color('old'));
+ if(P.gc==='g1'){const iy=y(P.heap*P.ihop/100);g.strokeStyle=color('red');g.setLineDash([4,4]);g.beginPath();g.moveTo(L,iy);g.lineTo(W-Rg,iy);g.stroke();g.setLineDash([])}
+ g.fillStyle=color('mute');g.textAlign='left';g.fillText(Math.round(t0)+'s',L,H-9);g.textAlign='right';g.fillText(Math.round(t1)+'s',W-Rg,H-9);
+}
+function drawPauseChart(){
+ const cv=$('#pc');if(!cv.clientWidth)return;const {g,W,H}=fit(cv);g.clearRect(0,0,W,H);
+ const L=W<380?38:48,Rg=8,T=12,B=22;const t1=Math.max(60,S.t),t0=t1-60;
+ const y=ms=>T+(H-T-B)*(1-(Math.log10(Math.max(0.01,Math.min(10000,ms)))+2)/6);
+ g.font='11px Inter,sans-serif';g.textBaseline='middle';
+ for(const [v,l] of [[0.01,'10µs'],[0.1,'0.1ms'],[1,'1ms'],[10,'10ms'],[100,'100ms'],[1000,'1s'],[10000,'10s']]){const yy=y(v);g.strokeStyle=color('line');g.beginPath();g.moveTo(L,yy);g.lineTo(W-Rg,yy);g.stroke();g.fillStyle=color('mute');g.textAlign='right';if(W>=380||v>=1||v===0.01)g.fillText(l,L-5,yy)}
+ if(P.gc==='g1'){const yy=y(P.target);g.strokeStyle=color('red');g.setLineDash([5,4]);g.beginPath();g.moveTo(L,yy);g.lineTo(W-Rg,yy);g.stroke();g.setLineDash([])}
+ const base=y(0.01);
+ for(const p of S.pauses){if(p.t<t0)continue;const xx=L+(p.t-t0)/60*(W-L-Rg),yy=y(p.ms);g.fillStyle=color(KCOL[p.k]);g.fillRect(xx-1,yy,p.k==='full'||p.k==='stall'?4:2.5,base-yy)}
+ g.fillStyle=color('mute');g.textAlign='left';g.fillText(Math.round(t0)+'s',L,H-9);g.textAlign='right';g.fillText(Math.round(t1)+'s',W-Rg,H-9);
+}
+function computeHeapMetrics(){
+ const span=Math.min(60,S.t)||1e-9;const win=S.pauses.filter(p=>p.t>=S.t-60);const stw=win.filter(p=>p.k!=='stall');const stwMs=stw.map(p=>p.ms);
+ const gap=MODEL.REQ_GAP_MS.v,base=MODEL.REQ_BASE_MS.v;
+ const totalReqs=Math.max(1,Math.floor((span*1000)/gap));
+ const delayed=[];
+ for(const p of win){const n=Math.floor(p.ms/gap);for(let j=0;j<n;j++)delayed.push(base+p.ms-j*gap)}
+ const normalN=Math.max(0,totalReqs-delayed.length);
+ let p99Req=base;
+ if(delayed.length){
+  const kFromTop=Math.floor(totalReqs*0.01);
+  if(delayed.length>kFromTop){delayed.sort((a,b)=>b-a);p99Req=delayed[kFromTop]}
+ }
+ const p99Gc=stwMs.length?quantile(stwMs,0.99):0;
+ const maxP=win.length?Math.max(...win.map(p=>p.ms)):0;
+ const stwPct=win.reduce((s,p)=>s+p.ms,0)/1000/span*100;
+ const concPct=S.t?S.conc/S.t*100:0;
+ const stalls=win.filter(p=>p.k==='stall');
+ const fulls=win.filter(p=>p.k==='full');
+ const youngs=win.filter(p=>p.k==='young'||p.k==='mixed'||p.k==='cs');
+ const over=youngs.filter(p=>p.ms>P.target*1.1).length;
+ return{p99Req,p99Gc,maxP,stwPct,concPct,stalls,fulls,youngs,over,gcpm:win.length*60/span,normalN};
+}
+function updateHeapUI(){
+ const m=computeHeapMetrics();
+ tiles($('#readouts'),[
+  ['P99 latency request (25 ms + chờ GC)',fmtMs(m.p99Req),m.p99Req>200],
+  ['P99 GC pause (60s)',fmtMs(m.p99Gc),P.gc==='g1'&&m.p99Gc>P.target],
+  ['Pause dài nhất (60s)',fmtMs(m.maxP),m.maxP>1000],
+  ['App bị dừng (STW + stall)',m.stwPct.toFixed(1)+'%',m.stwPct>5],
+  [P.gc==='g1'?'CPU nền cho marking':'CPU nền cho GC',m.concPct.toFixed(1)+'%',false],
+  [P.gc==='zgc'?'Allocation stall':'Full GC',P.gc==='zgc'?String(S.pauses.filter(p=>p.k==='stall').length):String(S.full),P.gc==='zgc'?S.pauses.some(p=>p.k==='stall'):S.full>0]
+ ]);
+ const occ=oldOcc();$('#mBar').style.width=Math.min(100,occ)+'%';$('#mVal').textContent=occ.toFixed(0)+'%';
+ $('#mName').textContent=P.gc==='zgc'?'Page đang dùng / heap':P.gc==='par'?'Old chiếm heap':'Old + Humongous chiếm heap';
+ $('#mIhop').style.display=P.gc==='g1'?'block':'none';$('#mIhop').style.left=P.ihop+'%';
+ $('#mNote').textContent=P.gc==='g1'?`Vạch đỏ = IHOP ${P.ihop}%`:P.gc==='par'?'Old tối đa ≈ 67% heap (Young cố định 1/3)':'';
+ $('#simT').textContent=`t = ${S.t.toFixed(1)} s mô phỏng`;
+ $('#phase').innerHTML=phaseText();
+ renderSeniorDiag(m);
+ if(S.logV!==lastLogV){lastLogV=S.logV;const el=$('#gcLog');const near=el.scrollHeight-el.scrollTop-el.clientHeight<40;el.innerHTML=S.logs.slice(-70).map(l=>`<span class="${l.k}">${esc(l.s)}</span>`).join('\n');if(near||lastLogV<6)el.scrollTop=el.scrollHeight}
+}
+function phaseText(){
+ if(S.oom)return 'JVM đã dừng vì OutOfMemoryError. Full GC liên tục mà không thu hồi đủ là dấu hiệu memory leak.';
+ if(P.gc==='zgc'){if(S.stallAt!=null)return '<b style="color:var(--orange)">Allocation Stall:</b> hết page trống, thread app đứng chờ ZGC dọn xong cycle.';if(S.zc)return `ZGC cycle chạy <b>song song</b> với app (${Math.min(100,Math.round((S.t-S.zc.start)/S.zc.dur*100))}%). App chỉ dừng vài chục µs ở đầu/giữa cycle.`;return 'App cấp phát vào page trống. ZGC tự khởi động cycle khi dự đoán allocation rate sắp làm đầy heap.'}
+ if(P.gc==='par')return `Eden cố định ${S.edenMax} ô (Young = 1/3 heap), không có pause target. Old đầy → <b>Full GC (Ergonomics)</b>.`;
+ if(S.mark)return `<b>Concurrent marking:</b> G1 đánh dấu object sống song song với app (${Math.min(100,Math.round((S.t-S.mark.start)/S.mark.dur*100))}%).`;
+ if(S.prepare)return 'Marking xong → Young GC kế tiếp là <b>Prepare Mixed</b>, sau đó vào chuỗi Mixed GC.';
+ if(S.mixedLeft>0)return `<b>Mixed GC:</b> còn tối đa ${S.mixedLeft} lượt, ưu tiên Old region nhiều rác nhất (viền đỏ) trong giới hạn ${P.target} ms.`;
+ if(S.pendingCS)return 'Old + Humongous vượt IHOP → Young GC tiếp theo là <b>Concurrent Start</b>.';
+ return `Eden mục tiêu hiện tại: <b>${S.edenMax} region</b> (G1 tự co giãn để pause tiến gần ${P.target} ms).`;
+}
+function renderSeniorDiag(m){
+ const d=[];
+ if(S.oom)d.push(['bad','OutOfMemoryError: live data vượt quá heap','Không đổi flag GC. Dùng HeapDumpOnOutOfMemoryError mở bằng Eclipse MAT (Dominator Tree) để tìm collection bị leak.']);
+ if(P.leak>0||m.fulls.length){
+  if(P.leak>0)d.push(['bad',`Đang có memory leak (+${P.leak} MB/s)`,`Live data tăng mãi (${Math.round(liveMB())} MB). Tăng heap chỉ trì hoãn OOM và làm Full GC dài hơn. Fix leak trước, tune sau.`]);
+  else d.push(['bad',`Phát sinh ${m.fulls.length} lần Full GC`,`G1 concurrent cycle không kịp hoặc Parallel Old đầy. Thử giảm IHOP, tăng heap hoặc giảm allocation rate.`]);
+ }
+ if(m.stalls.length)d.push(['bad',`ZGC Allocation Stall (${m.stalls.length} lần trong 60s)`,'Pause STW của ZGC rất nhỏ nhưng thread vẫn bị chặn chờ page trống. Tăng -Xmx headroom hoặc giảm allocation rate.']);
+ if(P.gc==='g1'&&P.humKB/1024>=P.region/2&&P.humKB>0){
+  let nr=P.region;while(P.humKB/1024>=nr/2&&nr<32)nr*=2;
+  d.push(['warn',`Humongous allocation: ${(P.humKB/1024).toFixed(2)} MB ≥ 50% region ${P.region} MB`,`Đã có ${S.humN} lần cấp phát humongous thẳng vào Old Gen. ${P.humKB/1024<16?`Đổi G1HeapRegionSize lên ${nr} MB để thoát humongous, hoặc stream payload.`:'Object quá lớn: cần stream thay vì buffer cả khối.'}`]);
+ }
+ if(P.gc==='g1'&&P.target>=180&&m.p99Gc>70)d.push(['warn',`Young/Mixed pause P99 = ${fmtMs(m.p99Gc)} vì Eden lớn`,`Heap lớn + target ${P.target} ms cho phép G1 giữ Eden rộng. Thử hạ MaxGCPauseMillis xuống 50 ms để rút ngắn pause (đổi lấy GC dày hơn).`]);
+ if(P.gc==='g1'&&m.over>3)d.push(['warn',`${m.over} pause vượt MaxGCPauseMillis=${P.target} ms`,'G1 cố gắng đạt target chứ không đảm bảo. Nếu đã hạ quá sâu, cân nhắc giảm allocation hoặc chuyển ZGC.']);
+ if(m.stwPct>6)d.push(['warn',`STW chiếm ${m.stwPct.toFixed(1)}% thời gian`,'Allocation rate cao so với heap. Tối ưu code giảm cấp phát (JFR / async-profiler -e alloc) hiệu quả hơn vặn flag.']);
+ if(P.gc==='zgc'&&!m.stalls.length)d.push(['ok',`ZGC ổn định: pause tối đa ${fmtMs(m.maxP)}`,`Đổi lại CPU nền cho GC khoảng ${m.concPct.toFixed(1)}%. Trên JDK 21+, Generational ZGC giúp giảm thêm chi phí này.`]);
+ if(!d.length)d.push(['ok','Baseline khỏe — chưa cần vặn thêm flag',`P99 GC pause ${fmtMs(m.p99Gc)}, STW ${m.stwPct.toFixed(1)}%. Lưu lại baseline trước khi thay đổi cấu hình.`]);
+ $('#seniorDiag').innerHTML=d.slice(0,3).map(([c,t,p])=>`<div class="diag-item ${c}"><b>${esc(t)}</b><p>${esc(p)}</p></div>`).join('');
+}
+function updateLiveCmd(){
+ const f=['java',`-Xms${P.heap}m`,`-Xmx${P.heap}m`];
+ if(P.gc==='g1'){
+  f.push('-XX:+UseG1GC');
+  if(P.target!==200)f.push(`-XX:MaxGCPauseMillis=${P.target}`);
+  if(P.region!==autoRegion(P.heap))f.push(`-XX:G1HeapRegionSize=${P.region}m`);
+  if(P.ihop!==45)f.push(`-XX:InitiatingHeapOccupancyPercent=${P.ihop}`);
+ }else if(P.gc==='zgc')f.push('-XX:+UseZGC');
+ else f.push('-XX:+UseParallelGC');
+ f.push('-XX:+HeapDumpOnOutOfMemoryError','-XX:+ExitOnOutOfMemoryError','-Xlog:gc*:file=/var/log/gc.log:time,uptime,level,tags:filecount=5,filesize=100m','-jar app.jar');
+ $('#liveCmd').textContent=f.join(' ');
+}
+$('#copyLiveCmd').addEventListener('click',e=>copyText($('#liveCmd').textContent,e.currentTarget));
+
+const gcSegCtl=seg($('#gcSeg'),[['g1','G1GC'],['zgc','ZGC'],['par','ParallelGC']],P.gc,v=>{P.gc=v;clearHeapPreset();syncHeapControls();resetHeap()});
+const heapRangeBox=$('#ranges');
+const hCtl={
+ alloc:range(heapRangeBox,{id:'r-alloc',label:'Allocation rate',min:20,max:1500,step:10,value:P.alloc,fmt:v=>v+' MB/s',hint:'Tốc độ ứng dụng tạo object mới.',onInput:v=>{P.alloc=v;clearHeapPreset()}}),
+ live:range(heapRangeBox,{id:'r-live',label:'Live data (cache, session…)',min:50,max:3000,step:50,value:P.live,fmt:v=>v+' MB',hint:'Dữ liệu sống lâu trong Old.',onInput:v=>{P.live=v;clearHeapPreset();resetHeap()}}),
+ leak:range(heapRangeBox,{id:'r-leak',label:'Memory leak',min:0,max:40,step:1,value:P.leak,fmt:v=>v?v+' MB/s':'không',hint:'Object bị giữ mãi trong collection không giải phóng.',onInput:v=>{P.leak=v;clearHeapPreset()}}),
+ humKB:range(heapRangeBox,{id:'r-humkb',label:'Object lớn mỗi request (JSON)',min:0,max:4096,step:128,value:P.humKB,fmt:v=>v?(v/1024).toFixed(2)+' MB':'không',onInput:v=>{P.humKB=v;clearHeapPreset()}}),
+ humRate:range(heapRangeBox,{id:'r-humr',label:'Số object lớn mỗi giây',min:5,max:100,step:5,value:P.humRate,fmt:v=>v+'/s',onInput:v=>{P.humRate=v;clearHeapPreset()}}),
+ target:range(heapRangeBox,{id:'r-target',label:'MaxGCPauseMillis',min:10,max:500,step:10,value:P.target,fmt:v=>v+' ms',hint:'Chỉ áp dụng cho G1GC.',onInput:v=>{P.target=v;clearHeapPreset();updateLiveCmd()}}),
+ ihop:range(heapRangeBox,{id:'r-ihop',label:'InitiatingHeapOccupancyPercent',min:20,max:85,step:5,value:P.ihop,fmt:v=>v+'%',hint:'Chỉ G1GC. % toàn heap bị Old + Humongous chiếm.',onInput:v=>{P.ihop=v;clearHeapPreset();updateLiveCmd()}})
+};
+const HEAP_PRESET_KEYS=['healthy','heap8g','target50','humongous','humongousFix','leak','zgcTrade','zgcStall','parallelBatch'];
+$('#presetBar').innerHTML=HEAP_PRESET_KEYS.map(k=>`<button type="button" data-p="${k}">${esc(PRESETS[k].label)}</button>`).join('');
+$('#presetBar').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(b.dataset.p)});
+$('#heapSel').addEventListener('change',e=>{P.heap=+e.target.value;clearHeapPreset();syncHeapControls();resetHeap()});
+$('#regSel').addEventListener('change',e=>{P.region=+e.target.value;clearHeapPreset();syncHeapControls();resetHeap()});
+function clearHeapPreset(){if(!curPreset)return;curPreset='';$$('#presetBar button').forEach(b=>b.setAttribute('aria-pressed','false'));$('#story').innerHTML='<b>Thí nghiệm tự do.</b> Thay đổi từng flag một rồi so sánh P99, biểu đồ răng cưa và log.'}
+function syncHeapControls(){
+ $('#heapSel').value=P.heap;$('#regSel').value=P.region;gcSegCtl.set(P.gc);
+ for(const k in hCtl)hCtl[k].set(P[k]);
+ const auto=autoRegion(P.heap);
+ $('#regLbl').textContent=P.gc==='zgc'?'Kích thước page':P.gc==='par'?'Ô hiển thị':'G1HeapRegionSize';
+ $('#regHint').textContent=P.gc==='g1'?`Mặc định G1 ≈ heap/2048 = ${auto} MB. Object ≥ ${P.region/2} MB (50% region) là humongous.`:P.gc==='zgc'?'ZGC dùng page 2 MB / 32 MB; ô lưới ở đây chỉ để minh hoạ.':'ParallelGC không chia region; Young cố định 1/3 heap.';
+ hCtl.target.el.closest('.row').style.opacity=P.gc==='g1'?1:.45;
+ hCtl.ihop.el.closest('.row').style.opacity=P.gc==='g1'?1:.45;
+ updateLiveCmd();
+}
+
+/* ================= 2. SAFEPOINT SIMULATOR ================= */
+let spWork=12,spAnim=0,spSeed=101;
+const spWorkCtl=range($('#spWorkBox'),{id:'r-spwork',label:'Thời gian GC thực sự (At safepoint)',min:2,max:100,step:1,value:spWork,fmt:v=>v+' ms',onInput:v=>{spWork=v;spRun()}});
+function spRun(){
+ const r=rng(spSeed++);
+ const loopOn=$('#spLoop').checked,touchOn=$('#spTouch').checked,cfsOn=$('#spCfs').checked;
+ const th=[
+  {n:'http-exec-1 · code thường',a:0.05+r()*0.3},
+  {n:'http-exec-2 · code thường',a:0.05+r()*0.3},
+  {n:'batch · for(int i…) không poll',a:loopOn?90+r()*80:0.1+r()*0.2,bad:loopOn},
+  {n:'reader · đang ở native/JNI',a:0,nat:true},
+  {n:'worker · chạm trang heap mới',a:touchOn?8+r()*22:0.1+r()*0.2,bad:touchOn},
+  {n:'worker · pod bị CFS throttle',a:cfsOn?25+r()*70:0.1+r()*0.3,bad:cfsOn}
+ ];
+ const ttsp=Math.max(...th.map(t=>t.a)),total=ttsp+spWork;
+ const svg=$('#spSvg');const W=Math.max(260,svg.clientWidth||660);const L=W<520?120:220,Rg=14,top=28,lh=38,H=top+lh*(th.length+1)+26;
+ svg.setAttribute('height',H);
+ const t0=-5,t1=Math.max(total*1.15,30),x=v=>L+(v-t0)/(t1-t0)*(W-L-Rg);
+ const cFree=color('free'),cMute=color('mute'),cBlue=color('blue'),cOrg=color('orange'),cEden=color('eden'),cInk=color('ink'),cRed=color('red');
+ let s=`<defs><pattern id="spHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${cFree}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${cMute}" stroke-width="2"/></pattern><clipPath id="spClip"><rect id="spClipR" x="0" y="0" width="0" height="${H}"/></clipPath></defs><g clip-path="url(#spClip)">`;
+ th.forEach((t,i)=>{const y=top+i*lh;
+  s+=`<rect x="${x(t0)}" y="${y+7}" width="${Math.max(0,x(t.a)-x(t0))}" height="18" fill="${t.nat?cBlue:t.bad?cOrg:cEden}" opacity="${t.nat?.45:.85}" rx="3"/>`;
+  s+=`<rect x="${x(t.a)}" y="${y+7}" width="${Math.max(0,x(total)-x(t.a))}" height="18" fill="url(#spHatch)" rx="3"/>`;
+  s+=`<rect x="${x(total)}" y="${y+7}" width="${Math.max(0,x(t1)-x(total))}" height="18" fill="${cEden}" opacity=".85" rx="3"/>`;
+  s+=`<circle cx="${x(t.a)}" cy="${y+16}" r="4.5" fill="${cInk}"/>`;
+ });
+ const yj=top+th.length*lh;
+ s+=`<rect x="${x(ttsp)}" y="${yj+7}" width="${Math.max(2,x(total)-x(ttsp))}" height="18" fill="${cRed}" rx="3"/></g>`;
+ th.forEach((t,i)=>{const y=top+i*lh;s+=`<text x="${L-8}" y="${y+20}" text-anchor="end">${esc(W<520?t.n.split(' · ')[1]:t.n)}</text>`});
+ s+=`<text x="${L-8}" y="${yj+20}" text-anchor="end" style="font-weight:700">GC thread (VM)</text>`;
+ s+=`<line x1="${x(0)}" x2="${x(0)}" y1="${top-12}" y2="${yj+28}" stroke="${cInk}" stroke-dasharray="4 3"/><text x="${x(0)+4}" y="${top-14}" style="font-weight:600">yêu cầu safepoint</text>`;
+ s+=`<line x1="${x(ttsp)}" x2="${x(ttsp)}" y1="${top-4}" y2="${yj+28}" stroke="${cRed}"/>`;
+ s+=`<text x="${Math.min(x(ttsp)+4,W-115)}" y="${H-6}" style="fill:${cRed};font-weight:700">TTSP ${ttsp.toFixed(1)} ms</text>`;
+ svg.innerHTML=s;
+ const cr=$('#spClipR'),st=performance.now();cancelAnimationFrame(spAnim);
+ const redm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const an=now=>{const p=redm?1:Math.max(0,Math.min(1,(now-st)/1200));if(cr)cr.setAttribute('width',Math.max(0,W*p));if(p<1)spAnim=requestAnimationFrame(an)};
+ spAnim=requestAnimationFrame(an);
+ tiles($('#spTiles'),[
+  ['Reaching safepoint (TTSP)',fmtMs(ttsp),ttsp>spWork],
+  ['At safepoint (GC log thấy)',fmtMs(spWork),false],
+  ['App thực sự bị đứng',fmtMs(total),total>spWork*2]
+ ]);
+ const ns=v=>Math.round(v*1e6),slow=th.reduce((a,b)=>b.a>a.a?b:a);
+ $('#spLog').textContent=`[142.310s][info][safepoint] Safepoint "G1CollectForAllocation", Time since last: ${ns(1000+r()*400)} ns, Reaching safepoint: ${ns(ttsp)} ns, At safepoint: ${ns(spWork)} ns, Total: ${ns(total)} ns\n[142.310s][info][gc]        GC(57) Pause Young (Normal) (G1 Evacuation Pause) 812M->214M(2048M) ${spWork.toFixed(3)}ms\n\n→ Thread chậm nhất: ${slow.n}. ${ttsp>spWork?'TTSP chiếm '+Math.round(ttsp/total*100)+'% thời gian đứng: tune GC không giúp gì.':'TTSP nhỏ: thời gian đứng chủ yếu do GC.'}`;
+}
+$('#spGo').addEventListener('click',spRun);
+for(const id of ['spLoop','spTouch','spCfs'])$('#'+id).addEventListener('change',spRun);
+
+/* ================= 3. FLAME GRAPH ================= */
+const TREE={n:'all',k:[
+ {n:'http-nio-8080-exec-*',k:[{n:'OrderController.handle',c:4,w:4,a:6,k:[
+  {n:'OrderService.processOrder',c:8,w:8,a:10,k:[
+   {n:'Validator.validate',c:25,w:25,a:30,k:[{n:'Pattern.matcher',c:85,w:85,a:140}]},
+   {n:'Checksum.compute',c:230,w:230,a:0,np:1},
+   {n:'OrderRepository.save',c:8,w:8,a:20,k:[{n:'HikariPool.getConnection',c:5,w:620,a:2},{n:'PreparedStatement.executeQuery',c:22,w:22,a:45,k:[{n:'SocketInputStream.socketRead0',c:6,w:960,a:0}]}]}
+  ]},
+  {n:'ResponseSerializer.serialize',c:12,w:12,a:25,k:[{n:'JsonWriter.writeBytes',c:20,w:20,a:30,k:[{n:'FieldSerializer.serializeFields',c:55,w:55,a:180,nc:330,na:820},{n:'Utf8Encoder.writeString',c:30,w:30,a:90,nc:120,na:260}]}]},
+  {n:'EmailClient.send',c:10,w:10,a:15,k:[{n:'SocketOutputStream.socketWrite0',c:4,w:520,a:0}]}
+ ]}]},
+ {n:'G1 Conc#0',c:40,w:40,a:0,k:[{n:'G1CMTask::do_marking_step',c:55,w:55,a:0}]},
+ {n:'C2 CompilerThread0',c:12,w:12,a:0,k:[{n:'Compile::Optimize',c:38,w:38,a:0}]}
+]};
+const FL={mode:'cpu',bias:0,ver:0,zoom:null,unit:'mẫu'};
+let flRows=[];
+function selfOf(n){const nw=FL.ver&&n.nc!=null;if(FL.mode==='cpu')return nw?n.nc:(n.c||0);if(FL.mode==='wall')return nw?n.nc+(n.w||0)-(n.c||0):(n.w||0);return FL.ver&&n.na!=null?n.na:(n.a||0)}
+function prepTree(n){n.s=selfOf(n);let sum=0;for(const k of n.k||[]){prepTree(k);if(FL.bias&&k.np&&FL.mode!=='alloc'){n.s+=k.s;k.v-=k.s;k.s=0}sum+=k.v}n.v=n.s+sum}
+function flHue(name){let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))>>>0;const j=h%34;if(FL.mode==='alloc')return`hsl(${195+j%25} 68% ${62+j%12}%)`;if(FL.mode==='wall')return`hsl(${28+j} 82% ${60+j%10}%)`;return`hsl(${8+j} 86% ${58+j%12}%)`}
+function flRender(){
+ prepTree(TREE);const root=FL.zoom||TREE;flRows=[];let maxD=0;
+ (function walk(n,x,d){if(n.v<=0||n.v/root.v<0.004)return;flRows.push({n,x,w:n.v/root.v,d});maxD=Math.max(maxD,d);let cx=x;for(const k of n.k||[]){walk(k,cx,d+1);cx+=k.v/root.v}})(root,0,0);
+ const box=$('#flame');box.style.height=(maxD+1)*24+'px';
+ box.innerHTML=flRows.map((r,i)=>`<div class="fr" data-i="${i}" tabindex="0" style="left:${r.x*100}%;width:calc(${r.w*100}% - 1px);bottom:${r.d*24}px;background:${flHue(r.n.n)}">${esc(r.n.n)}</div>`).join('');
+ FL.unit=FL.mode==='alloc'?'MB':'mẫu';
+ $('#flTitle').textContent={cpu:'Flame graph CPU',wall:'Flame graph wall-clock',alloc:'Flame graph allocation'}[FL.mode]+(FL.zoom?' · '+FL.zoom.n:'');
+ const all=[];(function w(n){if(n.s>0&&n.n!=='all')all.push(n);(n.k||[]).forEach(w)})(TREE);all.sort((a,b)=>b.s-a.s);
+ $('#flTop').innerHTML=all.slice(0,6).map(n=>`<div class="b"><span title="${esc(n.n)}">${esc(n.n)}</span><span class="track"><i style="width:${n.s/all[0].s*100}%"></i></span><span>${(n.s/TREE.v*100).toFixed(1)}%</span></div>`).join('');
+ let st='';
+ if(FL.mode==='cpu'&&!FL.bias)st='<b>async-profiler, CPU:</b> <code>Checksum.compute</code> là khối mặt phẳng rộng nhất → hot method thật (lấy mẫu bằng <code>AsyncGetCallTrace</code>, không phụ thuộc safepoint).';
+ if(FL.mode==='cpu'&&FL.bias)st='<b>Safepoint bias (VisualVM sampler):</b> <code>Checksum.compute</code> biến mất! Vòng lặp được inline và không có safepoint poll nên mẫu bị dồn lên caller <code>OrderService.processOrder</code>.';
+ if(FL.mode==='wall')st='<b>Wall-clock:</b> thời gian <i>chờ</i> lộ diện rõ: <code>socketRead0</code> (DB), <code>HikariPool.getConnection</code>, <code>socketWrite0</code>. Latency cao mà CPU thấp → xem đây.';
+ if(FL.mode==='alloc')st='<b>Allocation:</b> độ rộng = số MB cấp phát. Nơi cấp phát nhiều nhất là gốc rễ làm GC chạy dày.';
+ if(FL.ver)st+=' <b>Bản mới:</b> nhánh <code>ResponseSerializer</code> phình lớn do cấu hình serialize thay đổi — so sánh flame graph trước/sau deploy tìm ra ngay.';
+ $('#flStory').innerHTML=st;
+}
+function flShowInfo(e){const d=e.target.closest('.fr');if(!d)return;const r=flRows[+d.dataset.i];$('#flInfo').textContent=`${r.n.n} — ${Math.round(r.n.v)} ${FL.unit} (${(r.n.v/TREE.v*100).toFixed(1)}% tổng), self ${Math.round(r.n.s)} ${FL.unit}`}
+$('#flame').addEventListener('mouseover',flShowInfo);$('#flame').addEventListener('focusin',flShowInfo);
+$('#flame').addEventListener('click',e=>{const d=e.target.closest('.fr');if(!d)return;const n=flRows[+d.dataset.i].n;FL.zoom=n===TREE||n===FL.zoom?null:n;flRender()});
+$('#flame').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.click()});
+$('#flReset').addEventListener('click',()=>{FL.zoom=null;flRender()});
+const flModeCtl=seg($('#flMode'),[['cpu','CPU'],['wall','Wall-clock'],['alloc','Allocation']],'cpu',v=>{FL.mode=v;flRender()});
+const flBiasCtl=seg($('#flBias'),[['0','async-profiler'],['1','VisualVM sampler']],'0',v=>{FL.bias=+v;flRender()});
+const flVerCtl=seg($('#flVer'),[['0','Bản cũ'],['1','Bản mới (regression)']],'0',v=>{FL.ver=+v;flRender()});
+
+/* ================= 4. BỘ NHỚ CONTAINER ================= */
+const M={limit:1024,mode:'xmx',xmx:512,pct:75,thr:400,xss:2,touch:100,meta:120,code:80,direct:0};
+const XSS=[256,512,1024];
+const MPRE=[
+ ['Case 6.3 trước sửa',{limit:1024,mode:'xmx',xmx:512,pct:75,thr:400,xss:2,touch:100,meta:120,code:80,direct:0}],
+ ['Case 6.3 sau sửa',{limit:1536,mode:'xmx',xmx:512,pct:75,thr:100,xss:1,touch:100,meta:120,code:80,direct:0}],
+ ['K8s 2Gi + MaxRAMPercentage=75',{limit:2048,mode:'pct',xmx:1536,pct:75,thr:200,xss:2,touch:30,meta:150,code:70,direct:64}],
+ ['Sai lầm: MaxRAMPercentage=100',{limit:2048,mode:'pct',xmx:2048,pct:100,thr:200,xss:2,touch:30,meta:150,code:70,direct:64}]
+];
+$('#mPresets').innerHTML=MPRE.map((p,i)=>`<button type="button" data-i="${i}">${esc(p[0])}</button>`).join('');
+$('#mPresets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;Object.assign(M,MPRE[+b.dataset.i][1]);$$('#mPresets button').forEach(x=>x.setAttribute('aria-pressed',x===b));mSync();mCalc()});
+const mModeCtl=seg($('#mMode'),[['xmx','-Xmx cố định'],['pct','MaxRAMPercentage']],'xmx',v=>{M.mode=v;$$('#mPresets button').forEach(x=>x.setAttribute('aria-pressed','false'));mSync();mCalc()});
+const mBox=$('#mRanges'),MB=v=>v>=1024?(v/1024).toFixed(2)+' GiB':Math.round(v)+' MiB';
+const mCtl={
+ limit:range(mBox,{id:'m-lim',label:'Container memory limit',min:512,max:4096,step:128,value:M.limit,fmt:MB,onInput:v=>{M.limit=v;mCalc()}}),
+ xmx:range(mBox,{id:'m-xmx',label:'-Xmx',min:128,max:4096,step:64,value:M.xmx,fmt:MB,onInput:v=>{M.xmx=v;mCalc()}}),
+ pct:range(mBox,{id:'m-pct',label:'MaxRAMPercentage',min:30,max:100,step:5,value:M.pct,fmt:v=>v+'%',onInput:v=>{M.pct=v;mCalc()}}),
+ thr:range(mBox,{id:'m-thr',label:'Số thread',min:20,max:800,step:10,value:M.thr,fmt:v=>v,onInput:v=>{M.thr=v;mCalc()}}),
+ xss:range(mBox,{id:'m-xss',label:'-Xss (reserved/thread)',min:0,max:2,step:1,value:M.xss,fmt:v=>XSS[v]+' KB',onInput:v=>{M.xss=v;mCalc()}}),
+ touch:range(mBox,{id:'m-touch',label:'Phần stack thực sự chạm tới (RSS)',min:10,max:100,step:5,value:M.touch,fmt:v=>v+'%',hint:'-Xss chỉ là reserved; OS chỉ commit các trang stack được dùng.',onInput:v=>{M.touch=v;mCalc()}}),
+ meta:range(mBox,{id:'m-meta',label:'Metaspace committed',min:40,max:500,step:10,value:M.meta,fmt:v=>v+' MiB',onInput:v=>{M.meta=v;mCalc()}}),
+ code:range(mBox,{id:'m-code',label:'Code cache committed',min:20,max:240,step:10,value:M.code,fmt:v=>v+' MiB',onInput:v=>{M.code=v;mCalc()}}),
+ direct:range(mBox,{id:'m-dir',label:'Direct / NIO buffers',min:0,max:1024,step:16,value:M.direct,fmt:v=>v+' MiB',onInput:v=>{M.direct=v;mCalc()}})
+};
+function mSync(){for(const k in mCtl)mCtl[k].set(M[k]);mModeCtl.set(M.mode);mCtl.xmx.el.closest('.row').hidden=M.mode!=='xmx';mCtl.pct.el.closest('.row').hidden=M.mode!=='pct'}
+function mState(){
+ const heap=M.mode==='pct'?M.limit*M.pct/100:M.xmx,xss=XSS[M.xss];
+ const stR=M.thr*xss/1024,st=stR*M.touch/100,gc=heap*MODEL.GC_MEM_RATIO.v+8,other=45+M.thr*0.05;
+ const parts=[['Java Heap',heap,'old',M.mode==='pct'?`${M.pct}% × limit`:'-Xmx (Xms=Xmx)'],['Thread stacks',st,'orange',`${M.thr} × ${xss} KB × ${M.touch}%`],['Metaspace',M.meta,'hum','class metadata'],['Code cache',M.code,'blue','JIT native code'],['GC structures',gc,'surv','RSet, mark bitmap ≈ 4.5% heap'],['Direct buffers',M.direct,'eden','NIO / Netty'],['Internal & Symbol',other,'mute','malloc, symbol table, NMT']];
+ const total=parts.reduce((s,p)=>s+p[1],0);
+ return{heap,xss,stR,st,gc,other,parts,total};
+}
+function mCalc(){
+ const {heap,stR,st,gc,other,parts,total}=mState();
+ const scale=Math.max(M.limit,total)*1.06;
+ $('#sbar').innerHTML=parts.filter(p=>p[1]>0).map(p=>`<div title="${p[0]}: ${MB(p[1])}" style="width:${p[1]/scale*100}%;background:var(--${p[2]})"></div>`).join('')+`<div class="limit${M.limit/scale>0.75?' flip':''}" style="left:${M.limit/scale*100}%"><span>limit ${MB(M.limit)}</span></div>`;
+ const ratio=total/M.limit,v=$('#mVerdict');
+ if(ratio>1){v.className='mverdict bad';v.textContent='OOMKilled · exit 137';$('#mVtext').innerHTML=`Tổng RSS committed ≈ <b>${MB(total)}</b>, vượt limit ${MB(total-M.limit)}. Kernel gửi SIGKILL, app log không có OutOfMemoryError. Heap chỉ chiếm ${Math.round(heap/total*100)}% tổng bộ nhớ.`}
+ else if(ratio>0.9){v.className='mverdict warn';v.textContent=`Sát giới hạn · ${Math.round(ratio*100)}%`;$('#mVtext').innerHTML=`Còn dư ${MB(M.limit-total)}. Chỉ cần một đợt tăng thread hoặc tải thêm class là pod OOMKilled.`}
+ else{v.className='mverdict ok';v.textContent=`Ổn · ${Math.round(ratio*100)}% limit`;$('#mVtext').innerHTML=`Tổng RSS committed ≈ <b>${MB(total)}</b>, còn headroom ${MB(M.limit-total)}.`}
+ $('#mTable tbody').innerHTML=parts.map(p=>`<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--${p[2]});margin-right:6px"></i>${p[0]}</td><td class="hint">${p[3]}</td><td class="n">${Math.round(p[1])}</td></tr>`).join('')+`<tr><td><b>Tổng committed</b></td><td></td><td class="n"><b>${Math.round(total)}</b></td></tr>`;
+ const K=x=>Math.round(x*1024)+'KB';
+ $('#nmtOut').textContent=`Native Memory Tracking:\n\nTotal: reserved=${K(total+stR-st+M.meta*0.4+Math.max(0,240-M.code))}, committed=${K(total)}\n-                 Java Heap (reserved=${K(heap)}, committed=${K(heap)})\n-                     Class (reserved=${K(M.meta*1.4)}, committed=${K(M.meta)})\n-                    Thread (reserved=${K(stR)}, committed=${K(st)})\n                            (thread #${M.thr})\n-                      Code (reserved=${K(240)}, committed=${K(M.code)})\n-                        GC (reserved=${K(gc*1.1)}, committed=${K(gc)})\n-                     Other (reserved=${K(M.direct)}, committed=${K(M.direct)})\n-                  Internal (reserved=${K(other)}, committed=${K(other)})`;
+}
+
+/* ================= 5. JIT WARMUP & CODE CACHE ================= */
+const J={ready:30,warm:false,tier:true,cache:240,need:120};
+const jBox=$('#jRanges');
+const jCtl={
+ ready:range(jBox,{id:'j-ready',label:'readinessProbe initialDelaySeconds',min:0,max:120,step:5,value:J.ready,fmt:v=>v+' s',onInput:v=>{J.ready=v;jDraw()}}),
+ cache:range(jBox,{id:'j-cache',label:'ReservedCodeCacheSize',min:32,max:256,step:8,value:J.cache,fmt:v=>v+' MB',onInput:v=>{J.cache=v;jDraw()}}),
+ need:range(jBox,{id:'j-need',label:'Dung lượng code nóng của app',min:40,max:300,step:10,value:J.need,fmt:v=>v+' MB',hint:'App càng nhiều class/method nóng càng cần nhiều Code Cache.',onInput:v=>{J.need=v;jDraw()}})
+};
+$('#jWarm').addEventListener('change',e=>{J.warm=e.target.checked;jDraw()});
+$('#jTier').addEventListener('change',e=>{J.tier=e.target.checked;jDraw()});
+function jDraw(){
+ let p1=0,p2=0,full=null;const pts=[],dt=0.5;
+ for(let t=0;t<=240;t+=dt){
+  const tr=t<J.ready?(J.warm&&t>4?0.7:0):1;
+  if(full==null){
+   if(J.tier){p1+=tr*dt/8*(1-p1);p2+=tr*dt/45*(1-p2)*p1}else p2+=tr*dt/30*(1-p2);
+   if(J.need*(0.3*p1+0.7*p2)+8>=J.cache)full=t;
+  }
+  const sp=J.tier?(1*(1-p1)+6*(p1-p2)+20*p2):(1*(1-p2)+20*p2);
+  pts.push([t,sp/20*100]);
+ }
+ const cv=$('#jc');if(!cv.clientWidth)return;const {g,W,H}=fit(cv);g.clearRect(0,0,W,H);
+ const L=42,Rg=10,T=14,B=24,x=t=>L+t/240*(W-L-Rg),y=v=>T+(H-T-B)*(1-v/100);
+ g.font='12px Inter,sans-serif';g.textBaseline='middle';
+ g.fillStyle=color('free');g.fillRect(x(0),T,x(J.ready)-x(0),H-T-B);
+ for(const v of [0,25,50,75,100]){g.strokeStyle=color('line');g.beginPath();g.moveTo(L,y(v));g.lineTo(W-Rg,y(v));g.stroke();g.fillStyle=color('mute');g.textAlign='right';g.fillText(v+'%',L-6,y(v))}
+ for(let t=0;t<=240;t+=W<480?60:30){g.textAlign=t===240?'right':'center';g.fillStyle=color('mute');g.fillText(t+'s',x(t),H-9)}
+ g.strokeStyle=color('ink');g.setLineDash([4,3]);g.beginPath();g.moveTo(x(J.ready),T);g.lineTo(x(J.ready),H-B);g.stroke();g.setLineDash([]);
+ g.textAlign='left';g.fillStyle=color('ink');g.fillText('Pod Ready',Math.min(x(J.ready)+6,W-80),T+10);
+ g.strokeStyle=color('red');g.lineWidth=2.5;g.beginPath();pts.forEach(([t,v],i)=>i?g.lineTo(x(t),y(v)):g.moveTo(x(t),y(v)));g.stroke();
+ if(full!=null){const py=y(pts[Math.round(full/dt)][1]);g.fillStyle=color('red');g.beginPath();g.arc(x(full),py,5,0,7);g.fill();g.textAlign=x(full)>W-220?'right':'left';g.fillText('CodeCache is full. Compiler disabled.',x(full)+(x(full)>W-220?-8:8),py+15)}
+ const at=pts[Math.round(J.ready/dt)][1],t90=pts.find(([t,v])=>t>=J.ready&&v>=90),fin=pts[pts.length-1][1];
+ const items=[
+  ['Hiệu năng lúc bắt đầu nhận traffic',Math.round(at)+'%',at<50],
+  ['Thời gian sau Ready để đạt 90%',t90?Math.round(t90[0]-J.ready)+' s':'không đạt',!t90||t90[0]-J.ready>30],
+  ['Request đầu tiên chậm hơn',(100/Math.max(at,1)).toFixed(1)+'×',at<50]
+ ];
+ if(full!=null)items.push([`Code cache đầy lúc t = ${Math.round(full)} s`,`JIT dừng ở ${Math.round(fin)}%`,true]);
+ tiles($('#jTiles'),items);
+}
+
+/* ================= 6. CÔNG CỤ TUNING ================= */
+$('#toolTabs').addEventListener('click',e=>{
+ const b=e.target.closest('[data-tp]');if(!b)return;
+ $$('#toolTabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ $$('.tool-pane').forEach(p=>p.classList.toggle('on',p.id==='tp-'+b.dataset.tp));
+});
+
+/* 6.1 Heap Sizing */
+const SIM_HEAPS=[512,1024,2048,4096,8192];
+function calcSizing(){
+ const live=Math.max(64,+$('#szLive').value||500),head=Math.max(256,+$('#szHead').value||512);
+ const recMin=Math.round(live*3),recMax=Math.round(live*4);
+ const xmx=SIM_HEAPS.find(h=>h>=live*3.5)||8192;
+ const cont=xmx+head;
+ const pct=Math.round(xmx/cont*100);
+ tiles($('#szOut'),[
+  ['-Xmx gợi ý (×3–4 live)',`${recMin}–${recMax} MB`,false],
+  ['Mốc -Xmx chuẩn gần nhất',xmx>=1024?(xmx/1024)+' GB':xmx+' MB',false],
+  ['Container limit gợi ý',cont>=1024?(cont/1024).toFixed(2)+' GiB':cont+' MiB',false],
+  ['Tỷ lệ Heap / Container',pct+'%',pct>80]
+ ]);
+ $('#szNote').innerHTML=`<b>Ghi chú §5.4:</b> Với live data <b>${live} MB</b>, chọn <code>-Xms${xmx}m -Xmx${xmx}m</code> (hoặc <code>MaxRAMPercentage=${Math.min(75,pct)}</code>) và <b>không</b> đặt <code>-Xmn</code> khi dùng G1GC để giữ adaptive sizing.`;
+ return{live,xmx};
+}
+$('#szLive').addEventListener('input',calcSizing);$('#szHead').addEventListener('input',calcSizing);
+$('#szApply').addEventListener('click',()=>{
+ const {live,xmx}=calcSizing();
+ P.gc='g1';P.heap=xmx;P.region=autoRegion(xmx);P.live=Math.min(3000,live);P.leak=0;P.humKB=0;
+ clearHeapPreset();syncHeapControls();resetHeap();
+ $('#sec-heap').scrollIntoView({behavior:'smooth',block:'start'});
+});
+
+/* 6.2 Flags Builder */
+function buildFlags(){
+ const mm=$('#fbMemMode').value,pct=+$('#fbPct').value,xms=+$('#fbXms').value||2048,xmx=+$('#fbXmx').value||2048;
+ const gc=$('#fbGc').value,pause=+$('#fbPause').value,reg=$('#fbReg').checked,xmn=$('#fbXmn').checked;
+ const pre=$('#fbPre').checked,meta=$('#fbMeta').checked,dir=$('#fbDirect').checked;
+ const gclog=$('#fbGcLog').checked,splog=$('#fbSpLog').checked,dump=$('#fbDump').checked,nmt=$('#fbNmt').checked;
+ $('#fbPctWrap').hidden=mm!=='pct';$('#fbXmxWrap').hidden=mm!=='xmx';
+ $('#fbPctO').textContent=pct+'%';$('#fbPauseO').textContent=pause+' ms';
+ const warns=[],lines=[];
+ if(mm==='pct'){
+  lines.push(`-XX:InitialRAMPercentage=${pct}.0 -XX:MaxRAMPercentage=${pct}.0`);
+  if(pct>80)warns.push(['bad',`MaxRAMPercentage=${pct}% quá cao`,`Chỉ còn ${100-pct}% cho Metaspace, Thread stacks, Code Cache và GC → nguy cơ rất lớn bị K8s OOMKilled (exit 137). Nên đặt 65–75%.`]);
+ }else{
+  lines.push(`-Xms${xms}m -Xmx${xmx}m`);
+  if(xms!==xmx)warns.push(['warn',`-Xms (${xms}m) khác -Xmx (${xmx}m)`,'JVM sẽ resize heap lúc đang phục vụ traffic, dễ gây thêm GC pause. Production nên đặt bằng nhau.']);
+ }
+ if(meta)lines.push('-XX:MaxMetaspaceSize=256m');
+ if(dir)lines.push('-XX:MaxDirectMemorySize=256m');
+ if(pre){lines.push('-XX:+AlwaysPreTouch');warns.push(['ok','AlwaysPreTouch đang bật (trade-off)','Tránh OS page fault khi chạy nhưng làm khởi động chậm hơn và RSS đầy ngay từ đầu. Đảm bảo container đủ RAM trước khi bật.'])}
+ if(gc==='g1'){
+  lines.push('-XX:+UseG1GC');
+  if(pause!==200)lines.push(`-XX:MaxGCPauseMillis=${pause}`);
+  if(pause<20)warns.push(['warn',`MaxGCPauseMillis=${pause} ms quá thấp cho G1`,'G1 không đảm bảo đạt mức này; Eden bị ép siêu nhỏ khiến GC chạy liên tục, throughput tụt và dễ Full GC. Nếu cần < 10 ms hãy xét ZGC.']);
+  if(reg){lines.push('-XX:G1HeapRegionSize=4m');warns.push(['warn','Chỉ nên thêm G1HeapRegionSize khi đã đo thấy humongous','Không đưa vào lệnh mẫu mặc định khi chưa có bằng chứng từ GC log.'])}
+  if(xmn){lines.push('-Xmn512m');warns.push(['bad','Anti-pattern: đặt -Xmn với G1GC','Cố định Young Gen sẽ vô hiệu hoá cơ chế adaptive Eden của G1 theo MaxGCPauseMillis — thường làm pause tệ hơn.'])}
+ }else if(gc==='zgc'){
+  lines.push('-XX:+UseZGC');
+  if(xmn)warns.push(['warn','-Xmn không áp dụng cho ZGC JDK 17','ZGC trên Java 17 là non-generational; bỏ -Xmn.']);
+ }else{
+  lines.push('-XX:+UseParallelGC');
+  if(xmn)lines.push('-Xmn512m');
+ }
+ if(gclog)lines.push('-Xlog:gc*:file=/var/log/gc.log:time,uptime,level,tags:filecount=5,filesize=100m');
+ else warns.push(['bad','Thiếu GC logging (-Xlog:gc*)','Overhead ~0% nhưng không có GC log thì gần như mù khi điều tra latency spike trên production.']);
+ if(splog)lines.push('-Xlog:safepoint:file=/var/log/safepoint.log:time,uptime,level,tags');
+ if(dump)lines.push('-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/log/heap.hprof -XX:+ExitOnOutOfMemoryError');
+ else warns.push(['warn','Thiếu HeapDumpOnOutOfMemoryError / ExitOnOutOfMemoryError','Khi OOM, JVM có thể sống dở chết dở mà không tự thoát cho K8s restart và mất bằng chứng heap dump.']);
+ if(nmt)lines.push('-XX:NativeMemoryTracking=summary');
+ if(!warns.length)warns.push(['ok','Cấu hình sạch, không dính anti-pattern phổ biến','Sẵn sàng kiểm thử baseline rồi đo trước/sau khi thay đổi từng flag.']);
+ $('#fbWarns').innerHTML=warns.map(([c,t,p])=>`<div class="diag-item ${c}"><b>${esc(t)}</b><p>${esc(p)}</p></div>`).join('');
+ const body=lines.map((l,i)=>`  ${l}${i<lines.length-1?' \\':''}`).join('\n');
+ $('#fbOut').textContent=`# Đặt comment ở dòng riêng — KHÔNG đặt sau dấu \\ trong bash\nexport JAVA_TOOL_OPTIONS="\\\n${body}"\njava -jar app.jar`;
+}
+for(const id of ['fbMemMode','fbPct','fbXms','fbXmx','fbPre','fbMeta','fbDirect','fbGc','fbPause','fbReg','fbXmn','fbGcLog','fbSpLog','fbDump','fbNmt'])$('#'+id).addEventListener('input',buildFlags);
+$('#fbCopy').addEventListener('click',e=>copyText($('#fbOut').textContent,e.currentTarget));
+
+/* 6.3 GC Decision Tree */
+const DT={lat:'balanced',heap:'med'};
+function renderDT(){
+ let rec='',flags='',trade='',j21='';
+ if(DT.heap==='1cpu'){
+  rec='G1GC (phải khai báo tường minh!) hoặc SerialGC nếu heap rất nhỏ (&lt;512 MB)';
+  flags='-XX:+UseG1GC';
+  trade='<b>Bẫy container 1 CPU:</b> Trên Java 17, máy có &lt; 2 CPU hoặc &lt; ~1792 MB RAM không được coi là server-class → JVM <b>tự chọn SerialGC</b> nếu không truyền <code>-XX:+UseG1GC</code>.';
+  j21='Nếu nâng lên ≥ 2 vCPU, G1 tự làm mặc định. Với heap &lt; 256 MB, SerialGC lại ít tốn bộ nhớ native hơn G1.';
+ }else if(DT.lat==='ultra'){
+  rec=DT.heap==='large'?'ZGC (ưu tiên hàng đầu)':'ZGC (hoặc Shenandoah trên OpenJDK có build nó)';
+  flags='-XX:+UseZGC';
+  trade='Pause STW &lt; 1 ms (vài chục µs) không phụ thuộc cỡ heap. Trade-off trên Java 17: tốn ~5–15% throughput (load barrier + concurrent threads) và cần chừa headroom để tránh <b>Allocation Stall</b>.';
+  j21='<b>Khác biệt Java 21+:</b> Generational ZGC (<code>-XX:+ZGenerational</code> ở 21, mặc định từ 23, bỏ bản cũ ở 24) giảm mạnh CPU &amp; footprint.';
+ }else if(DT.lat==='batch'){
+  rec='ParallelGC';
+  flags='-XX:+UseParallelGC';
+  trade='Throughput cao nhất vì không có barrier và không tốn CPU chạy concurrent threads. Đổi lại Full GC STW có thể kéo dài hàng trăm ms đến nhiều giây — chấp nhận được cho ETL/batch, tránh dùng cho API.';
+  j21='Hành vi gần như giống nhau giữa Java 17 và 21+. Lưu ý <code>GC overhead limit exceeded</code> chỉ có ở ParallelGC.';
+ }else{
+  rec=DT.heap==='large'?'G1GC (tune MaxGCPauseMillis) hoặc cân nhắc ZGC':'G1GC (mặc định, cân bằng tốt nhất)';
+  flags=DT.heap==='large'?'-XX:+UseG1GC -XX:MaxGCPauseMillis=100':'-XX:+UseG1GC';
+  trade='Cân bằng latency (vài chục ms) và throughput. Không gõ cứng <code>-Xmn</code> hay <code>G1HeapRegionSize</code> khi chưa đo GC log.';
+  j21='Từ Java 21+, nếu heap ≥ 16 GB và yêu cầu P99 chặt hơn, Generational ZGC là lựa chọn thay thế rất mạnh cho G1.';
+ }
+ $('#dtRes').innerHTML=`<h3>Đề xuất: ${rec}</h3><p style="margin-top:8px"><b>Flag gợi ý:</b> <code>${esc(flags)}</code></p><p><b>Trade-off (Java 17):</b> ${trade}</p><p><b>Java 21+:</b> ${j21}</p>`;
+}
+seg($('#dtLat'),[['ultra','Siêu thấp (P99 < 10 ms)'],['balanced','Cân bằng (Web API / Microservice)'],['batch','Tối đa throughput (Batch / ETL)']],'balanced',v=>{DT.lat=v;renderDT()});
+seg($('#dtHeap'),[['1cpu','Container 1 CPU / nhỏ'],['med','2–16 GB (chuẩn)'],['large','Lớn (> 16 GB)']],'med',v=>{DT.heap=v;renderDT()});
+
+/* 6.4 JFR -> JMC filter */
+const JFR_MAP=[
+ ['GC','jdk.GCPhasePause / jdk.G1GarbageCollection','JVM Internals → Garbage Collections','Pause duration từng pha, nguyên nhân GC, xu hướng heap sau GC'],
+ ['Memory','jdk.ObjectAllocationInNewTLAB / OutsideTLAB','Memory → TLAB Allocations','Class và stack trace nào tạo nhiều rác nhất (allocation hotspot)'],
+ ['CPU','jdk.ExecutionSample','Java Application → Method Profiling','Hot method chiếm CPU nhiều nhất (lấy mẫu thấp overhead)'],
+ ['Lock','jdk.JavaMonitorEnter / jdk.JavaMonitorWait / jdk.ThreadPark','Java Application → Lock Instances & Threads','Thread nào bị block lâu, monitor nào gây contention'],
+ ['I/O','jdk.SocketRead / jdk.SocketWrite / jdk.FileRead','I/O → Socket I/O & File I/O','Kết nối mạng / DB hoặc file nào làm tăng wall-clock latency'],
+ ['App','jdk.JavaExceptionThrow / jdk.ClassLoad','Java Application → Exceptions & Class Loading','Exception bị ném với tần suất cao hoặc class load bất thường (Metaspace)']
+];
+let jfrCat='ALL';
+function renderJfr(){
+ const rows=jfrCat==='ALL'?JFR_MAP:JFR_MAP.filter(x=>x[0]===jfrCat);
+ $('#jfrTable tbody').innerHTML=rows.map(r=>`<tr><td><code>${esc(r[1])}</code></td><td><b>${esc(r[2])}</b></td><td>${esc(r[3])}</td></tr>`).join('');
+}
+seg($('#jfrFilter'),[['ALL','Tất cả'],['GC','GC'],['Memory','Memory'],['CPU','CPU'],['Lock','Lock'],['I/O','I/O'],['App','Exceptions/Class']],'ALL',v=>{jfrCat=v;renderJfr()});
+
+/* ================= 7. BỘ GIẢI MÃ GC LOG (TRONG TAB ĐỌC LOG THẬT) ================= */
+const LOG_SAMPLES=[
+ ['Câu Q3 (Full GC leak)',`GC(100) Pause Full (G1 Compaction Pause) 3800M->3500M(4096M) 4521.123ms
+GC(101) Pause Full (G1 Compaction Pause) 3850M->3550M(4096M) 4612.456ms
+GC(102) Pause Full (G1 Compaction Pause) 3900M->3600M(4096M) 4789.012ms`],
+ ['Humongous + To-space exhausted',`[61.204s][info][gc] GC(210) Pause Young (Concurrent Start) (G1 Humongous Allocation) 2950M->2410M(4096M) 38.112ms
+[61.980s][info][gc] GC(211) Pause Young (Concurrent Start) (G1 Humongous Allocation) 2890M->2402M(4096M) 41.507ms
+[62.733s][info][gc] GC(212) Pause Young (Normal) (G1 Humongous Allocation) 2911M->2420M(4096M) 35.880ms
+[62.734s][info][gc] To-space exhausted
+[63.498s][info][gc] GC(213) Pause Young (Concurrent Start) (G1 Humongous Allocation) 2954M->2431M(4096M) 44.020ms`],
+ ['Allocation rate cao',`[10.102s][info][gc] GC(30) Pause Young (Normal) (G1 Evacuation Pause) 620M->140M(1024M) 6.120ms
+[10.390s][info][gc] GC(31) Pause Young (Normal) (G1 Evacuation Pause) 618M->142M(1024M) 6.410ms
+[10.684s][info][gc] GC(32) Pause Young (Normal) (G1 Evacuation Pause) 621M->139M(1024M) 6.050ms
+[10.971s][info][gc] GC(33) Pause Young (Normal) (G1 Evacuation Pause) 619M->141M(1024M) 6.300ms`],
+ ['ZGC + Allocation Stall',`[120.000s][info][gc,phases] GC(40) Pause Mark Start 0.041ms
+[120.612s][info][gc,phases] GC(40) Pause Mark End 0.058ms
+[120.613s][info][gc,phases] GC(40) Pause Relocate Start 0.032ms
+[120.800s][info][gc] Allocation Stall (http-nio-8080-exec-7) 84.210ms
+[120.950s][info][gc] GC(40) Garbage Collection (Allocation Rate) 1002M(98%)->640M(63%)`]
+];
+$('#logSamples').innerHTML=LOG_SAMPLES.map((s,i)=>`<button type="button" data-i="${i}">${esc(s[0])}</button>`).join('');
+$('#logSamples').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#logIn').value=LOG_SAMPLES[+b.dataset.i][1];$$('#logSamples button').forEach(x=>x.setAttribute('aria-pressed',x===b));analyzeGcLog()});
+$('#logGo').addEventListener('click',analyzeGcLog);$('#logTarget').addEventListener('change',analyzeGcLog);
+function kindOf(d){if(/Pause Full/.test(d))return['full','Full GC'];if(/Mixed\)/.test(d)&&!/Prepare/.test(d))return['mixed','Mixed'];if(/Prepare Mixed/.test(d))return['young','Prepare Mixed'];if(/Concurrent Start/.test(d))return['cs','Concurrent Start'];if(/Remark/.test(d))return['remark','Remark'];if(/Cleanup/.test(d))return['remark','Cleanup'];if(/Mark Start|Mark End|Relocate/.test(d))return['zgc','ZGC pause'];if(/Young/.test(d))return['young','Young'];return['young',d]}
+function hlLog(line){let s=esc(line);s=s.replace(/(GC\(\d+\))/,'<span class="g">$1</span>').replace(/(Pause [A-Za-z]+(?: \((?:Normal|Mixed|Concurrent Start|Prepare Mixed)\))?)/,'<span class="k">$1</span>').replace(/(\((?:G1 [A-Za-z ]+|Allocation Failure|Ergonomics|System\.gc\(\)|Metadata GC Threshold|Allocation Rate|Proactive|Warmup)\))/,'<span class="c">$1</span>').replace(/(\d+M(?:\(\d+%\))?-&gt;\d+M(?:\(\d+M\)|\(\d+%\)))/,'<span class="h">$1</span>').replace(/([\d.]+ms)\s*$/,'<span class="p">$1</span>');return s}
+function analyzeGcLog(){
+ const target=+$('#logTarget').value||200;
+ const txt=$('#logIn').value.replace(/\r/g,'').replace(/\n[ \t]+(?=[^\s\[])/g,' ');
+ const rows=[];
+ for(const line of txt.split('\n')){if(!line.trim())continue;
+  let t=null;const u=line.match(/\[(\d+(?:\.\d+)?)s\]/);if(u)t=+u[1];else{const iso=line.match(/\[(\d{4}-\d\d-\d\dT[\d:.]+)([+-]\d{4})?\]/);if(iso){const d=Date.parse(iso[1]+(iso[2]?iso[2].slice(0,3)+':'+iso[2].slice(3):''));if(!isNaN(d))t=d/1000}}
+  let m;
+  if(m=line.match(/GC\((\d+)\)\s+(.+?)\s+(\d+)M->(\d+)M\((\d+)M\)\s+([\d.]+)ms/))rows.push({line,t,id:m[1],d:m[2],b:+m[3],a:+m[4],tot:+m[5],ms:+m[6]});
+  else if(m=line.match(/GC\((\d+)\)\s+Garbage Collection \(([^)]+)\)\s+(\d+)M\((\d+)%\)->(\d+)M\((\d+)%\)/))rows.push({line,t,id:m[1],d:'ZGC cycle ('+m[2]+')',b:+m[3],a:+m[5],tot:Math.round(+m[3]/(+m[4]||1)*100),zc:1});
+  else if(m=line.match(/GC\((\d+)\)\s+(Pause [A-Za-z ]+?)\s+([\d.]+)ms/))rows.push({line,t,id:m[1],d:m[2],ms:+m[3]});
+  else if(m=line.match(/Allocation Stall \(([^)]+)\)\s+([\d.]+)ms/))rows.push({line,t,d:'Allocation Stall',ms:+m[2],stall:1});
+  else if(/To-space exhausted/.test(line))rows.push({line,t,d:'To-space exhausted',tse:1});
+  else rows.push({line,t,unk:1});
+ }
+ const col={full:'var(--red)',mixed:'var(--surv)',cs:'var(--blue)',remark:'var(--mute)',young:'var(--eden)',zgc:'var(--blue)'};
+ $('#logRows').innerHTML=rows.length?`<table><thead><tr><th>Dòng log</th><th>Loại</th><th>Thu hồi</th><th>Sau GC</th><th style="text-align:right">Pause</th><th>Nhận xét</th></tr></thead><tbody>${rows.map(r=>{
+  if(r.unk)return`<tr><td class="lx" style="font:12px/1.5 var(--mono)">${esc(r.line)}</td><td></td><td></td><td></td><td></td><td class="hint">Không nhận diện được dòng này</td></tr>`;
+  if(r.tse)return`<tr><td class="lx" style="font:12px/1.5 var(--mono)">${hlLog(r.line)}</td><td><span class="pill" style="background:var(--orange)">Evacuation failure</span></td><td></td><td></td><td></td><td>Hết region trống để copy. Tăng heap hoặc <code>G1ReservePercent</code>.</td></tr>`;
+  if(r.stall)return`<tr><td class="lx" style="font:12px/1.5 var(--mono)">${hlLog(r.line)}</td><td><span class="pill" style="background:var(--orange)">Stall</span></td><td></td><td></td><td class="n">${fmtMs(r.ms)}</td><td>Thread bị chặn vì ZGC dọn không kịp.</td></tr>`;
+  const [k,kn]=r.zc?['zgc','ZGC cycle']:kindOf(r.d),rec=r.b!=null?r.b-r.a:null,rp=rec!=null&&r.b?rec/r.b*100:null,occ=r.a!=null&&r.tot?r.a/r.tot*100:null;
+  let note='';if(k==='full')note=rp!=null&&rp<20?`Chỉ thu ${rp.toFixed(0)}% → nghi memory leak.`:'Full GC: concurrent cycle không kịp.';else if(r.zc)note='Chu kỳ song song, không phải STW pause.';else if(/Humongous/.test(r.d))note='Do cấp phát object ≥ 50% region.';else if(r.ms>target)note=`Vượt MaxGCPauseMillis (${target} ms).`;else if(occ!=null&&occ>80)note='Heap sau GC > 80%: ít headroom.';else note='Bình thường.';
+  return`<tr><td class="lx" style="font:12px/1.5 var(--mono)">${hlLog(r.line)}</td><td><span class="pill" style="background:${col[k]}">${esc(kn)}</span></td><td class="n">${rec!=null?rec+' MB'+(rp!=null?` (${rp.toFixed(0)}%)`:''):''}</td><td class="n">${occ!=null?occ.toFixed(0)+'%':''}</td><td class="n">${r.ms!=null?fmtMs(r.ms):''}</td><td>${note}</td></tr>`}).join('')}</tbody></table>`:'';
+ const F=[],g=rows.filter(r=>r.ms!=null&&!r.stall&&!r.unk),full=rows.filter(r=>!r.zc&&r.d&&/Pause Full/.test(r.d));
+ if(full.length){const avg=full.reduce((s,r)=>s+(r.b-r.a)/r.b*100,0)/full.length,aocc=full.reduce((s,r)=>s+r.a/r.tot*100,0)/full.length;
+  if(full.length>=2&&avg<20&&aocc>70)F.push(['bad','Dấu hiệu memory leak',`${full.length} Full GC liên tiếp chỉ thu ~${avg.toFixed(0)}%, heap sau GC vẫn ~${aocc.toFixed(0)}%. Lấy heap dump (jcmd GC.heap_dump) mở MAT. Fix leak trước, tune sau.`]);
+  else F.push(['bad',`Có ${full.length} Full GC (dài nhất ${fmtMs(Math.max(...full.map(r=>r.ms)))})`,'Concurrent marking + Mixed GC không kịp. Giảm IHOP, tăng heap hoặc giảm allocation rate.'])}
+ const hum=rows.filter(r=>r.d&&/Humongous/.test(r.d));if(hum.length)F.push(['warn',`${hum.length} GC do Humongous Allocation`,'Có object ≥ 50% region size. Tăng G1HeapRegionSize (vd 2m→4m) hoặc stream buffer.']);
+ if(rows.some(r=>r.tse))F.push(['warn','To-space exhausted','G1 hết region trống để evacuate. Tăng heap hoặc G1ReservePercent=15–20.']);
+ if(rows.some(r=>r.stall))F.push(['warn','ZGC Allocation Stall','App cấp phát nhanh hơn ZGC dọn. Tăng heap headroom, tăng ConcGCThreads hoặc giảm allocation.']);
+ const over=g.filter(r=>r.ms>target&&!/Pause Full/.test(r.d||''));if(over.length)F.push(['warn',`${over.length} pause vượt mục tiêu ${target} ms`,'Kiểm tra lượng object sống phải copy; xét ZGC nếu cần < 10 ms.']);
+ const yg=rows.filter(r=>r.t!=null&&r.b!=null&&/Young/.test(r.d||''));if(yg.length>=3){const gaps=[],ar=[];for(let i=1;i<yg.length;i++){const dt=yg[i].t-yg[i-1].t;if(dt>0){gaps.push(dt);ar.push((yg[i].b-yg[i-1].a)/dt)}}if(gaps.length){const ag=gaps.reduce((a,b)=>a+b)/gaps.length,aa=ar.reduce((a,b)=>a+b)/ar.length;F.push([ag<1?'warn':'ok',`Young GC cách nhau ~${ag.toFixed(2)} s · Allocation rate ≈ ${Math.round(aa)} MB/s`,ag<1?'Dày hơn 1 lần/giây: tìm nơi cấp phát nhiều bằng JFR / async-profiler -e alloc trước khi tăng Eden.':'Tần suất Young GC ở mức dễ chịu.'])}}
+ if(g.length&&!F.length)F.push(['ok','Không thấy vấn đề','Pause dưới mục tiêu, không Full GC.']);
+ if(!rows.length)F.push(['ok','Chưa có dữ liệu','Dán vài dòng -Xlog:gc* rồi bấm Phân tích.']);
+ $('#logFindings').innerHTML=F.map(([c,t,p])=>`<div class="diag-item ${c}"><b>${esc(t)}</b><p>${esc(p)}</p></div>`).join('');
+}
+
+/* ================= APPLY PRESET & CHECKS ================= */
+function applyPreset(name){
+ const pr=PRESETS[name];if(!pr)return;
+ if(pr.kind==='heap'){
+  curPreset=name;
+  Object.assign(P,{gc:pr.gc,heap:pr.heap,region:pr.region,alloc:pr.alloc,live:pr.live,leak:pr.leak,humKB:pr.humKB,humRate:pr.humRate,target:pr.target,ihop:pr.ihop});
+  $$('#presetBar button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===name));
+  $('#story').innerHTML=pr.story||'';
+  syncHeapControls();resetHeap();
+  if(loopCtl){loopCtl.play();$('#btnPlay').textContent='Tạm dừng'}
+  return;
+ }
+ if(pr.kind==='safepoint'){
+  $('#spLoop').checked=pr.loop;$('#spTouch').checked=pr.touch;$('#spCfs').checked=pr.cfs;spWork=pr.work;spWorkCtl.set(spWork);spRun();
+  setTimeout(()=>$('#sec-safepoint')?.scrollIntoView({block:'start'}),70);
+  return;
+ }
+ if(pr.kind==='flame'){
+  FL.mode=pr.mode;FL.bias=pr.bias;FL.ver=pr.ver;FL.zoom=null;
+  flModeCtl.set(FL.mode);flBiasCtl.set(String(FL.bias));flVerCtl.set(String(FL.ver));flRender();
+  setTimeout(()=>$('#sec-profiler')?.scrollIntoView({block:'start'}),70);
+  return;
+ }
+ if(pr.kind==='memory'){
+  Object.assign(M,{limit:pr.limit,mode:pr.mode,xmx:pr.xmx,pct:pr.pct,thr:pr.thr,xss:pr.xss,touch:pr.touch,meta:pr.meta,code:pr.code,direct:pr.direct});
+  mSync();mCalc();
+  setTimeout(()=>$('#sec-memory')?.scrollIntoView({block:'start'}),70);
+  return;
+ }
+ if(pr.kind==='jit'){
+  Object.assign(J,{ready:pr.ready,warm:pr.warm,tier:pr.tier,cache:pr.cache,need:pr.need});
+  jCtl.ready.set(J.ready);jCtl.cache.set(J.cache);jCtl.need.set(J.need);
+  $('#jWarm').checked=J.warm;$('#jTier').checked=J.tier;jDraw();
+  setTimeout(()=>$('#sec-jit')?.scrollIntoView({block:'start'}),70);
+ }
+}
+
+const CHECKS={
+ fixHumongous:()=>{
+  if(P.gc!=='g1')return{ok:false,msg:'Cần giữ G1GC.'};
+  if(P.heap!==4096)return{ok:false,msg:`Giữ nguyên heap 4 GB (đang là ${P.heap} MB).`};
+  if(P.humKB<1536||P.humRate<40)return{ok:false,msg:'Giữ nguyên buffer JSON ≥ 1.5 MB và tần suất ≥ 40/s (chọn kịch bản Humongous JSON 1.5 MB trước).'};
+  if(S.t<15)return{ok:false,msg:`Để mô phỏng chạy ít nhất 15 giây (đang ${S.t.toFixed(1)} s).`};
+  if(S.humN>0)return{ok:false,msg:`Vẫn có ${S.humN} lần humongous allocation (region hiện tại ${P.region} MB, ngưỡng 50% là ${P.region/2} MB).`};
+  return{ok:true,msg:`0 humongous allocation sau ${S.t.toFixed(1)} s với G1HeapRegionSize = ${P.region} MB.`};
+ },
+ tuneG1LowPause:()=>{
+  if(P.gc!=='g1')return{ok:false,msg:'Thử thách yêu cầu giữ G1GC.'};
+  if(P.heap!==8192)return{ok:false,msg:`Giữ nguyên heap 8 GB (đang là ${P.heap} MB).`};
+  if(P.alloc<600||P.live<1500)return{ok:false,msg:'Giữ nguyên tải alloc ≥ 600 MB/s và live ≥ 1500 MB (từ kịch bản Tăng Xmx lên 8 GB).'};
+  if(S.t<20)return{ok:false,msg:`Để mô phỏng chạy ít nhất 20 giây để G1 ổn định Eden (đang ${S.t.toFixed(1)} s).`};
+  if(S.full>0)return{ok:false,msg:`Đã xảy ra ${S.full} Full GC.`};
+  const m=computeHeapMetrics();
+  if(!m.p99Gc||m.p99Gc>=70)return{ok:false,msg:`P99 GC pause hiện là ${fmtMs(m.p99Gc)}, cần < 70 ms.`};
+  return{ok:true,msg:`P99 GC pause = ${fmtMs(m.p99Gc)} (< 70 ms), 0 Full GC với MaxGCPauseMillis=${P.target} ms.`};
+ },
+ safeContainerRam:()=>{
+  const st=mState();const pct=st.total/M.limit*100;
+  if(st.heap<512)return{ok:false,msg:`Cần giữ Heap ≥ 512 MiB (đang ${Math.round(st.heap)} MiB).`};
+  if(M.meta<120||M.code<80)return{ok:false,msg:'Giữ nguyên Metaspace ≥ 120 MiB và Code Cache ≥ 80 MiB.'};
+  if(M.limit>1536)return{ok:false,msg:`Không tăng container limit quá 1.5 GiB / 1536 MiB (đang ${M.limit} MiB).`};
+  if(pct>85)return{ok:false,msg:`Tổng RSS đang chiếm ${pct.toFixed(0)}% limit (${Math.round(st.total)} / ${M.limit} MiB), cần ≤ 85%.`};
+  return{ok:true,msg:`Tổng RSS = ${Math.round(st.total)} MiB (${pct.toFixed(0)}% của limit ${M.limit} MiB) với ${M.thr} thread và -Xss${XSS[M.xss]}k.`};
+ }
+};
+
+/* ================= KHỞI ĐỘNG ================= */
+let loopCtl=null,lastUi=0;
+function drawAllHeap(){
+ drawGrid();
+ const now=performance.now();
+ if(now-lastUi>=200){lastUi=now;drawHeapChart();drawPauseChart();updateHeapUI()}
+}
+applyPreset('healthy');
+loopCtl=loop({step:stepHeap,draw:drawAllHeap,dt:MODEL.TICK.v,speed:2});
+transport(loopCtl,{reset:resetHeap,speeds:[[0.5,'0.5×'],[1,'1×'],[2,'2×'],[5,'5×'],[10,'10×']]});
+onResize($('#grid').parentElement,()=>{drawGrid();drawHeapChart();drawPauseChart()});
+onResize($('#jc').parentElement,jDraw);
+onResize($('#spSvg').parentElement,spRun);
+onTheme(()=>{drawGrid();drawHeapChart();drawPauseChart();spRun();jDraw()});
+
+spRun();flRender();mSync();mCalc();jDraw();calcSizing();buildFlags();renderDT();renderJfr();
+$('#logIn').value=LOG_SAMPLES[0][1];$('#logSamples button').setAttribute('aria-pressed','true');analyzeGcLog();
+$('#themeBtn')?.addEventListener('click',()=>{const r=document.documentElement;const cur=r.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');r.dataset.theme=cur==='dark'?'light':'dark'});
+
+start({MODEL,PRESETS,CHECKS,applyPreset});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,2266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>W01-L02 — Stack, heap & tham chiếu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* ================= KHUNG CHUNG — KHÔNG SỬA PHẦN NÀY =================
+   Giao diện chung cho mọi lab của khoá học. Lab chỉ thêm CSS riêng ở cuối thẻ style.
+   Màu: dùng các biến bên dưới. Muốn thêm màu riêng: khai báo biến mới trong :root ở phần CSS riêng. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9edf0,#131619);--panel:light-dark(#dde3e8,#1b1f23);--card:light-dark(#ffffff,#1f2428);
+--ink:light-dark(#0f1316,#e8ecef);--mute:light-dark(#4d5761,#9ba6af);--line:light-dark(#bcc4cb,#333b42);
+--red:light-dark(#d4231a,#ff5a4e);--blue:light-dark(#1f62c7,#6aa8ff);--green:light-dark(#1d8048,#4cc983);
+--amber:light-dark(#a86200,#ffb347);--violet:light-dark(#6a42c2,#b096f7);
+--term:#0f1215;--termink:#d6dde3;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:'Inter Tight',Inter,system-ui,sans-serif;line-height:1.12;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,46px)}h2{font-size:clamp(22px,2.8vw,30px);margin-bottom:6px}h3{font-size:18px}h4{font-size:15px;margin:14px 0 6px}
+p{margin:.45em 0;max-width:72ch}a{color:var(--blue)}
+code,pre{font-family:var(--mono)}code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+header.top{background:var(--panel);border-bottom:1px solid var(--line)}
+header.top .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px 32px;align-items:end}
+.goal{color:var(--mute);font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chipx{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.progress{font-size:14px;color:var(--mute)}.progress b{color:var(--ink)}
+.simnote{font-size:13px;color:var(--mute)}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--ink);display:flex;gap:2px;overflow-x:auto;padding:0 max(4vw,16px);scrollbar-width:none}
+nav.tabs a{flex:none;color:var(--bg);text-decoration:none;padding:12px 14px;font-weight:600;font-size:15px;border-bottom:3px solid transparent;min-height:44px}
+nav.tabs a.on{border-color:var(--red)}nav.tabs a.home{opacity:.75}
+nav.tabs a:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+.view{display:none}.view.on{display:block}
+.lab{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.stack>*+*{margin-top:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.ctrl .row{margin:12px 0}
+.ctrl label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.ctrl output{font-family:var(--mono);font-weight:400;white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:2px 0 0}
+input[type=range]{width:100%;accent-color:var(--red);min-height:32px}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.fig{position:relative;min-height:300px}.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:8px;margin-top:12px}
+.tile{background:var(--panel);border-radius:8px;padding:8px 12px}
+.tile small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.tile b{font:700 clamp(20px,2.3vw,26px)/1.2 'Inter Tight',sans-serif;white-space:nowrap}
+.tile.bad b{color:var(--red)}
+pre.term{background:var(--term);color:var(--termink);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;overflow:auto;margin:0;white-space:pre}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.pq,.ch,.iq{border-top:1px solid var(--line);padding:14px 0}.pq:first-child,.ch:first-child,.iq:first-child{border-top:0}
+.sc{color:var(--mute);font-size:15px;margin:0 0 4px}
+.opts{display:grid;gap:6px;margin-top:8px}
+.opt{text-align:left;font-weight:500;padding:9px 12px;height:auto;line-height:1.4}
+.opt.pick{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+.opt.right{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+.opt.wrong{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.why{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:8px}
+.verdict{font-weight:700}.verdict.ok{color:var(--green)}.verdict.no{color:var(--red)}
+.alert{background:color-mix(in srgb,var(--red) 14%,var(--card));border:1px solid var(--red);border-radius:8px;padding:10px 12px;font-weight:600}
+.alert span{display:block;font-size:12px;color:var(--red);letter-spacing:.02em}
+.inc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;align-items:start}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tools button small{font-weight:400;color:var(--mute);margin-left:6px}
+.tools button.used{border-style:dashed;opacity:.7}
+.journal{max-height:520px;min-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+.journal .cmd{color:#7cb8ff}.journal .warn{color:#ffab5e}
+.score{font:700 22px 'Inter Tight',sans-serif}
+.aline{font:13px/1.9 var(--mono);overflow-wrap:anywhere;background:var(--term);color:var(--termink);padding:2px 10px}
+.aline:first-child{border-radius:8px 8px 0 0;padding-top:8px}.aline:last-child{border-radius:0 0 8px 8px;padding-bottom:8px}
+.tok.has{cursor:pointer;border-bottom:1px dashed #7cb8ff;border-radius:3px}
+.tok.has:hover,.tok.sel{background:#2a3a55}
+.explain{background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:10px;min-height:64px}
+.ids{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px}.ids span{font:12px var(--mono);color:var(--mute)}
+.rate button{min-height:36px;font-size:14px;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.done-mark{color:var(--green);font-weight:700}
+.labErr{background:#d4231a;color:#fff;padding:10px 16px;font:14px var(--mono);white-space:pre-wrap}
+@media(max-width:900px){.lab,.inc,header.top .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}pre.term{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* ================= HẾT KHUNG CHUNG ================= */
+
+/* ================= CSS RIÊNG CỦA LAB ================= */
+:root{
+ --hl:light-dark(#fff2cc,#3b2f10);
+ --poolbg:light-dark(#f2ecff,#261f3a);
+ --clsbg:light-dark(#e6f4ec,#172d22);
+ --deadbg:light-dark(#f6e6e6,#2f1b1d);
+}
+.code-box{background:var(--term);color:var(--termink);border-radius:8px;padding:8px 0;font:13px/1.55 var(--mono);overflow-x:auto;margin-bottom:10px}
+.cline{display:flex;gap:10px;padding:1px 12px;white-space:pre;border-left:3px solid transparent}
+.cline.active{background:rgba(255,179,71,.18);border-left-color:var(--amber);color:#fff}
+.cline.errline{background:rgba(255,90,78,.24);border-left-color:var(--red);color:#fff}
+.cline .ln{color:#6f7d8b;user-select:none;width:1.8em;text-align:right;flex:none}
+.step-banner{background:var(--panel);border-left:4px solid var(--blue);border-radius:6px;padding:8px 12px;font-size:14px;margin-bottom:10px;min-height:42px}
+.step-banner.err{border-left-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--card));color:var(--ink)}
+.step-banner.ok{border-left-color:var(--green)}
+.mem-fig{min-height:420px}
+.console-wrap{margin-top:10px}
+.console-wrap small{display:block;color:var(--mute);font-size:12px;margin-bottom:4px;font-weight:600}
+#miniConsole{min-height:46px;max-height:110px}
+.nmt-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:10px}
+.nmt-fig{min-height:250px}
+.sim-out{margin-top:10px;font-size:12px;border:1px dashed var(--line)}
+.sim-tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--amber);margin-bottom:4px}
+.note-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:10px}
+.note-box{background:var(--panel);border-radius:8px;padding:12px}
+.note-box h4{margin:0 0 6px}
+.note-box ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.note-box li+li{margin-top:4px}
+.preset-active{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
+@media(max-width:900px){.nmt-grid{grid-template-columns:minmax(0,1fr)}.mem-fig{min-height:470px}}
+@media(max-width:520px){.code-box{font-size:11.5px}.mem-fig{min-height:640px}.bar .btns button{padding:0 10px;font-size:14px}}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+ <div>
+  <h1 id="labTitle"></h1>
+  <p class="goal" id="labGoal"></p>
+  <div class="chips" id="labChips"></div>
+ </div>
+ <div>
+  <p class="progress" id="labProgress"></p>
+  <p class="simnote">Số liệu trong mô phỏng đến từ mô hình đơn giản hoá (xem tab Ghi chú → Giả định), dùng để thấy xu hướng và quan hệ nhân quả, không phải benchmark.</p>
+ </div>
+</div></header>
+
+<nav class="tabs" data-lab="nav" aria-label="Các phần của lab">
+ 
+ <a href="#hoc">Mô phỏng</a><a href="#dieutra">Ca trực</a><a href="#doc">Đọc log thật</a><a href="#thuthach">Thử thách</a><a href="#phongvan">Phỏng vấn</a><a href="#ghichu">Ghi chú</a>
+</nav>
+
+<main>
+<!-- ============ MÔ PHỎNG + DỰ ĐOÁN ============ -->
+<section class="view" id="v-hoc" data-lab="sim">
+ <div class="band"><div class="wrap stack">
+  <div class="lab">
+   <div class="card" id="stage">
+    <div class="bar">
+     <h2 id="stageTitle">Thực thi từng dòng: Stack ↔ Heap</h2>
+     <div class="btns">
+      <button id="btnPrev" title="Lùi 1 bước">← Trước</button>
+      <button id="btnNext" title="Chạy 1 bước">Tiếp →</button>
+      <button class="pri" id="btnPlay">Tạm dừng</button>
+      <button id="btnEnd" title="Chạy tới cuối">Chạy hết</button>
+      <button id="btnReset">Chạy lại</button>
+     </div>
+    </div>
+    <div class="code-box" id="codeBox" aria-label="Đoạn code Java đang chạy"></div>
+    <div class="step-banner" id="stepExplain">Chọn kịch bản hoặc bấm Tiếp để xem từng dòng code đẩy Stack Frame và cấp phát Heap.</div>
+    <div class="fig mem-fig"><canvas id="memCanvas" aria-label="Mô phỏng JVM Stack, Heap và mũi tên tham chiếu"></canvas></div>
+    <div class="legend" id="memLegend"></div>
+    <div class="tiles" id="readouts"></div>
+    <div class="console-wrap">
+     <small>Console output (<code>System.out</code>)</small>
+     <pre class="term" id="miniConsole">(chưa có output)</pre>
+    </div>
+   </div>
+
+   <aside class="card ctrl" id="controls">
+    <h3>Kịch bản thực thi</h3>
+    <p class="hint">Mỗi kịch bản chạy từng dòng code thật trên mô hình Stack ↔ Heap.</p>
+    <div class="btns" id="presetBar" style="margin-top:8px"></div>
+    <div class="row" id="modeRow" hidden>
+     <label id="modeLabel">Chế độ so sánh</label>
+     <div class="btns" id="modeSeg" style="margin-top:6px"></div>
+    </div>
+    <div id="ranges"></div>
+    <div class="row"><label>Tốc độ chạy tự động</label><div class="btns" id="speedSeg" style="margin-top:6px"></div></div>
+    <p class="hint" id="ctrlNote"></p>
+   </aside>
+  </div>
+
+  <!-- Card 2: Bộ tính toán bộ nhớ nhiều Thread & NMT -->
+  <div class="card" id="nmtCard">
+   <div class="bar">
+    <div>
+     <h2>Bộ nhớ nhiều Thread: Heap (<code>Runtime</code>) vs Stack Native (<code>-Xss</code>)</h2>
+     <p class="hint">Đối chiếu những gì <code>Runtime.getRuntime()</code> nhìn thấy với Native Memory Tracking (Reserved vs Committed theo OS page 4 KB).</p>
+    </div>
+   </div>
+   <div class="nmt-grid">
+    <div>
+     <div class="fig nmt-fig"><canvas id="nmtCanvas" aria-label="Biểu đồ so sánh Heap, Stack Reserved và Stack Committed"></canvas></div>
+     <div class="tiles" id="nmtReadouts"></div>
+     <div style="margin-top:10px">
+      <span class="sim-tag">Ước tính từ mô hình (không phải output thật)</span>
+      <pre class="term sim-out" id="nmtPreview"></pre>
+     </div>
+    </div>
+    <div class="ctrl" id="nmtControls">
+     <div class="row">
+      <label>Mô hình Thread</label>
+      <div class="btns" id="threadModelSeg" style="margin-top:6px"></div>
+      <p class="hint">Java 17 chỉ có Platform Thread (stack native theo <code>-Xss</code>). Virtual Thread có từ Java 21 (JEP 444).</p>
+     </div>
+     <div id="nmtRanges"></div>
+    </div>
+   </div>
+  </div>
+
+  <div class="card" data-lab="predict">
+   <h2>Dự đoán trước, rồi chạy để kiểm chứng</h2>
+   <p class="hint">Chọn đáp án trước. Bấm "Chạy kiểm chứng" để mô phỏng chạy đúng kịch bản đó, rồi đọc giải thích.</p>
+   <div id="predictBox"></div>
+  </div>
+ </div></div>
+</section>
+
+<!-- ============ CA TRỰC (on-call) ============ -->
+<section class="view" id="v-dieutra" data-lab="diagnose">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Ca trực: chẩn đoán từ triệu chứng</h2><p class="hint">Mỗi công cụ tốn thời gian. Có công cụ vô ích, có công cụ làm mất bằng chứng. Chọn đúng công cụ, chẩn đoán, rồi chọn cách sửa.</p></div>
+  <div class="btns" id="incPick"></div>
+  <div class="card" id="incBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ ĐỌC TÀI LIỆU THẬT ============ -->
+<section class="view" id="v-doc" data-lab="artifact">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Đọc output thật</h2><p class="hint">Bấm vào phần có gạch chân để xem nghĩa của nó.</p></div>
+  <div class="btns" id="artPick"></div>
+  <div class="card"><div id="artBox"></div><div class="explain" id="artExplain">Chọn một phần có gạch chân.</div><p class="hint" id="artNote"></p></div>
+ </div></div>
+</section>
+
+<!-- ============ THỬ THÁCH ============ -->
+<section class="view" id="v-thuthach" data-lab="challenge">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Thử thách</h2><p class="hint">Quay lại tab Mô phỏng, chỉnh tham số cho đạt mục tiêu, rồi bấm Kiểm tra.</p></div>
+  <div class="card" id="chBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ PHỎNG VẤN ============ -->
+<section class="view" id="v-phongvan" data-lab="interview">
+ <div class="band"><div class="wrap stack">
+  <div><h2>Câu hỏi phỏng vấn</h2><p class="hint">Tự trả lời thành tiếng trước khi mở ý chính. Câu nào chưa vững thì mở thí nghiệm liên quan.</p></div>
+  <div class="card" id="ivBox"></div>
+ </div></div>
+</section>
+
+<!-- ============ GHI CHÚ: ĐÍNH CHÍNH, GIẢ ĐỊNH, NGUỒN ============ -->
+<section class="view" id="v-ghichu" data-lab="corrections">
+ <div class="band"><div class="wrap stack">
+  <div class="card"><h2>Đính chính tài liệu</h2><p class="hint">Những chỗ bài viết gốc chưa chính xác, đã kiểm chứng với nguồn chính thức.</p><div id="corrBox"></div></div>
+  <div class="card">
+   <h2>Tóm tắt tra cứu nhanh (Java 17)</h2>
+   <div class="scroll" style="margin-top:8px">
+    <table>
+     <thead><tr><th>Tiêu chí</th><th>JVM Stack</th><th>Java Heap</th></tr></thead>
+     <tbody>
+      <tr><td><b>Phạm vi</b></td><td>Per-thread (tự nhiên thread-safe)</td><td>Shared giữa mọi thread (cần đồng bộ)</td></tr>
+      <tr><td><b>Chứa gì</b></td><td>Stack Frame: Local Variable Array (primitive cục bộ + bản sao tham chiếu), Operand Stack, Frame Data</td><td>Mọi object (kèm Header + instance field primitive/ref + padding), mảng, String Pool, object <code>java.lang.Class</code> (chứa giá trị static field)</td></tr>
+      <tr><td><b>Quản lý giải phóng</b></td><td>Tự động theo LIFO khi <code>return</code> (GC không chạm Stack)</td><td>Garbage Collector theo khả năng truy cập từ GC Roots (Eden → Survivor → Old Gen; xem chi tiết ở <a href="04-object-lifecycle-gc.html">lab 04</a>)</td></tr>
+      <tr><td><b>Lỗi khi tràn</b></td><td><code>StackOverflowError</code> (hoặc OOM native thread khi không cấp được stack mới)</td><td><code>OutOfMemoryError: Java heap space</code></td></tr>
+      <tr><td><b>Cờ tinh chỉnh</b></td><td><code>-Xss</code> (reserved per platform thread; Java 21+ Virtual Thread lưu stack động trên Heap)</td><td><code>-Xms</code>, <code>-Xmx</code>, <code>-XX:MaxRAMPercentage</code></td></tr>
+     </tbody>
+    </table>
+   </div>
+   <div class="note-grid">
+    <div class="note-box">
+     <h4>Escape Analysis &amp; Scalar Replacement</h4>
+     <ul>
+      <li>JIT C2 kiểm tra object có thoát (escape) khỏi method hay không (<code>-XX:+DoEscapeAnalysis</code>, bật mặc định).</li>
+      <li>Nếu <code>NoEscape</code>, C2 dùng <b>Scalar Replacement</b> (<code>-XX:+EliminateAllocations</code>): tách field ra biến cục bộ/thanh ghi CPU chứ không cấp phát nguyên object lên Stack. Phụ thuộc mạnh vào method inlining.</li>
+     </ul>
+    </div>
+    <div class="note-box">
+     <h4>Bẫy Array, String &amp; Method hay gặp</h4>
+     <ul>
+      <li><code>arr.length</code> (field) vs <code>str.length()</code> (method) vs <code>list.size()</code>.</li>
+      <li><code>Arrays.asList(intArr)</code> trả về <code>List&lt;int[]&gt;</code> (1 phần tử), không phải <code>List&lt;Integer&gt;</code>.</li>
+      <li><code>strip()</code> (Java 11+) xử lý Unicode whitespace; <code>trim()</code> chỉ cắt ký tự <code>&lt;= '\u0020'</code>.</li>
+      <li><b>Overloading</b> chọn lúc <b>compile-time</b> theo tên + danh sách tham số (không theo return type); exact match ưu tiên hơn varargs (xem lab 06).</li>
+      <li>Binary search tự viết dùng <code>left + (right - left) / 2</code> để tránh tràn <code>int</code>.</li>
+     </ul>
+    </div>
+   </div>
+  </div>
+  <div class="card" data-lab="assumptions"><h2>Giả định của mô hình</h2><p class="hint">Mọi con số trong mô phỏng được tính từ các hằng số này.</p><div class="scroll" id="modelBox"></div></div>
+  <div class="card" data-lab="sources"><h2>Nguồn</h2><div id="srcBox"></div></div>
+ </div></div>
+</section>
+</main>
+
+<!-- ================= NỘI DUNG CỦA LAB (JSON) ================= -->
+<script type="application/json" id="lab-data">
+{
+ "id": "W01-L02",
+ "title": "Stack, heap & tham chiếu",
+ "goal": "Nhìn tận mắt từng dòng Java đẩy Stack Frame, vẽ mũi tên tham chiếu sang Heap, chứng minh pass-by-value, gây StackOverflowError theo -Xss và tách bạch Heap với Native Stack.",
+ "tier": "medium",
+ "sources": [
+  {"code": "F02", "path": "week-01-java-core/foundation/F02-stack-heap.md"},
+  {"code": "B02", "path": "week-01-java-core/basics/B02-arrays-methods.md"}
+ ],
+ "refs": [
+  {"code": "S01", "path": "week-01-java-core/01-jvm-architecture.md", "sections": "§2.3–2.6, §3.4"}
+ ],
+ "related": [
+  {"id": "W01-L01", "title": "Từ source tới máy", "href": "01-source-to-machine.html"},
+  {"id": "W01-L03", "title": "Object nặng bao nhiêu byte", "href": "03-object-size.html"},
+  {"id": "W01-L04", "title": "Vòng đời object & GC", "href": "04-object-lifecycle-gc.html"},
+  {"id": "W01-L06", "title": "OOP lúc chạy", "href": "06-oop-runtime.html"},
+  {"id": "W01-L07", "title": "Generics", "href": "07-generics.html"},
+  {"id": "W01-L11", "title": "Thread đầu tiên", "href": "11-threads.html"},
+  {"id": "W01-L13", "title": "Tuning & profiling", "href": "13-tuning-profiling.html"}
+ ],
+ "predict": [
+  {
+   "id": "p1",
+   "scenario": "Trong <code>main()</code> có: <code>int age = 25;</code>, <code>Person p = new Person(\"Minh\", 30);</code> (trong đó <code>p.age</code> là field <code>int</code>) và <code>Counter.count++</code> (biến <code>static int</code>).",
+   "q": "Trên HotSpot Java 17, bộ ba giá trị <code>(age, p.age, Counter.count)</code> nằm lần lượt ở vùng nhớ nào?",
+   "options": [
+    "Stack, Stack, Metaspace",
+    "Stack, Heap (bên trong object Person), Heap (bên trong object Counter.class)",
+    "Stack, Heap (bên trong object Person), Metaspace",
+    "Heap, Heap, Stack"
+   ],
+   "answer": 1,
+   "why": "Chỉ biến cục bộ <code>age</code> nằm trực tiếp trong Stack Frame. <code>p.age</code> là instance field nên nằm gói bên trong object <code>Person</code> trên <b>Heap</b>. Với <code>Counter.count</code>, từ HotSpot JDK 7/8 (JEP 122), giá trị các <code>static</code> field được lưu trong object <code>java.lang.Class</code> trên <b>Heap</b>; Metaspace chỉ chứa metadata mô tả class.",
+   "preset": "basic"
+  },
+  {
+   "id": "p2",
+   "scenario": "<code>main()</code> khởi tạo <code>x = 10</code>, <code>arr = {1,2,3}</code>, <code>sb = new StringBuilder(\"Hello\")</code> rồi gọi <code>modify(x, arr, sb)</code>. Trong <code>modify()</code>: <code>num = 999; a[0] = 777; b.append(\" World\"); b = new StringBuilder(\"New\");</code>.",
+   "q": "Sau khi <code>modify()</code> return, bộ ba <code>(x, arr[0], sb.toString())</code> trong <code>main()</code> là gì?",
+   "options": [
+    "(999, 777, \"New\")",
+    "(10, 1, \"Hello\")",
+    "(10, 777, \"Hello World\")",
+    "(10, 777, \"New\")"
+   ],
+   "answer": 2,
+   "why": "Java <b>luôn pass-by-value</b>. <code>modify()</code> nhận bản sao giá trị của <code>x</code> (nên <code>num = 999</code> không ảnh hưởng <code>main.x</code>) và <b>bản sao địa chỉ tham chiếu</b> của <code>arr</code> và <code>sb</code>. Sửa nội dung object qua địa chỉ (<code>a[0] = 777</code>, <code>b.append</code>) đổi trực tiếp object chung trên Heap; nhưng re-assign <code>b = new StringBuilder(\"New\")</code> chỉ xoay mũi tên cục bộ trong frame <code>modify()</code>, còn <code>main.sb</code> vẫn trỏ object cũ.",
+   "preset": "passByValue"
+  },
+  {
+   "id": "p3",
+   "scenario": "Một hàm đệ quy <code>sumRec(n)</code> chạy với <code>-Xss512k</code> hiện chịu được khoảng 4.096 tầng gọi trước khi ném <code>StackOverflowError</code>.",
+   "q": "Nếu giữ nguyên <code>-Xss512k</code> nhưng thêm nhiều biến cục bộ (<code>long</code>, <code>double</code>, tham chiếu) vào thân hàm đệ quy này, chuyện gì xảy ra?",
+   "options": [
+    "Độ sâu tối đa không đổi vì -Xss giới hạn cố định số lượng Stack Frame",
+    "StackOverflowError xảy ra sớm hơn ở độ sâu nhỏ hơn rõ rệt",
+    "JVM đẩy các biến thừa sang Heap nên không bị StackOverflowError nữa",
+    "JVM tự nới rộng stack vượt 512 KB để giữ nguyên độ sâu"
+   ],
+   "answer": 1,
+   "why": "<code>-Xss</code> giới hạn tổng <b>số byte</b> của stack mỗi thread, không phải số frame. Thêm biến cục bộ làm Local Variable Array trong mỗi frame phình lớn hơn → độ sâu tối đa <code>⌊usableStack / frameBytes⌋</code> giảm mạnh. Chuyển sang vòng lặp giữ đúng 1 frame nên không phụ thuộc <code>n</code>.",
+   "preset": "recursionHeavy"
+  },
+  {
+   "id": "p4",
+   "scenario": "Cho hai mảng 2D có cùng giá trị <code>int[][] a = {{1,2},{3,4,5,6},{7}}</code>, <code>int[][] b = {{1,2},{3,4,5,6},{7}}</code>; sau đó chạy <code>Object[] o = new String[2]; o[1] = 42;</code>.",
+   "q": "Kết quả của <code>Arrays.equals(a, b)</code> và dòng <code>o[1] = 42</code> lần lượt là gì?",
+   "options": [
+    "true, và lỗi biên dịch ở dòng o[1] = 42",
+    "true, và chạy bình thường vì Integer là con của Object",
+    "false, và biên dịch OK nhưng ném ArrayStoreException lúc chạy",
+    "false, và lỗi biên dịch ở dòng Object[] o = new String[2]"
+   ],
+   "answer": 2,
+   "why": "Mảng 2D trong Java là <b>mảng các tham chiếu</b> trỏ tới từng mảng con riêng biệt trên Heap, nên <code>Arrays.equals(a, b)</code> chỉ so sánh địa chỉ <code>a[i] == b[i]</code> → <code>false</code> (phải dùng <code>Arrays.deepEquals</code>). Còn mảng Java có tính <b>covariant</b> nên gán <code>String[]</code> vào <code>Object[]</code> biên dịch lọt, nhưng JVM kiểm tra kiểu phần tử thực trên Heap (<code>String[]</code>) lúc chạy và ném <code>ArrayStoreException</code>.",
+   "preset": "jaggedCovariance"
+  },
+  {
+   "id": "p5",
+   "scenario": "App JDK 17 chạy với <code>-Xmx512m -Xss1m</code> tạo 1.000 thread, mỗi thread chỉ gọi <code>Thread.sleep(60_000)</code> (call stack nông ~10 frame).",
+   "q": "<code>Runtime.getRuntime()</code> và NMT (<code>jcmd &lt;pid&gt; VM.native_memory summary</code>) sẽ báo gì?",
+   "options": [
+    "Heap tăng thêm ~1 GB và văng OutOfMemoryError: Java heap space",
+    "Heap chỉ tăng vài MB, còn RSS vật lý lập tức ăn trọn 1 GB ngay khi start() 1.000 thread",
+    "Heap chỉ tăng vài MB; NMT báo Thread reserved ~1 GB nhưng committed (RSS thực) nhỏ hơn nhiều vì mới chạm ít trang 4 KB",
+    "-Xss1m lấy từ trong -Xmx512m nên tối đa chỉ tạo được 512 thread"
+   ],
+   "answer": 2,
+   "why": "Stack nằm <b>ngoài Heap</b> nên <code>Runtime.getRuntime()</code> chỉ thấy vài MB của các object <code>java.lang.Thread</code>. Quan trọng hơn, <code>-Xss</code> là dung lượng địa chỉ ảo <b>reserved</b>; OS chỉ commit trang nhớ vật lý 4 KB khi stack thực sự mọc sâu tới trang đó. Tuy nhiên khi cả 1.000 thread cùng xử lý call stack sâu, cột <code>committed</code> sẽ tăng vọt và có thể khiến container bị OOMKilled.",
+   "preset": "multiThread"
+  },
+  {
+   "id": "p6",
+   "scenario": "Đoạn vòng lặp <code>String s = \"\"; for (int i = 0; i &lt; 30; i++) s = s + i + \",\";</code> chạy trên Java 17 (có JEP 280 <code>invokedynamic</code> cho phép nối chuỗi).",
+   "q": "Nhờ JEP 280 trên Java 17, vòng lặp này có còn cấp phát rác bậc hai O(n²) trên Heap không?",
+   "options": [
+    "Không, Java 17 tự gom cả vòng lặp thành một StringBuilder duy nhất",
+    "Vẫn bị O(n²): mỗi vòng lặp vẫn cấp phát một String mới và copy lại toàn bộ chuỗi trước đó",
+    "Không tốn Heap vì String cục bộ luôn ở trên Stack Frame",
+    "Mọi chuỗi tạo bằng + đều tự vào String Pool nên được tái sử dụng"
+   ],
+   "answer": 1,
+   "why": "<code>String</code> bất biến. JEP 280 tối ưu từng biểu thức <code>+</code> đơn lẻ bằng <code>StringConcatFactory</code> nhưng <b>không</b> nâng phép cấp phát ra khỏi vòng lặp. Mỗi vòng lặp vẫn tạo 1 object <code>String</code> mới trên Heap (ngoài String Pool), copy toàn bộ ký tự cũ và bỏ lại chuỗi cũ thành rác. Dùng <code>StringBuilder</code> tường minh chỉ cần 1 buffer nhân đôi theo lũy thừa (<code>cap * 2 + 2</code>) nên chỉ O(n).",
+   "preset": "stringPlusLoop"
+  }
+ ],
+ "incidents": [
+  {
+   "id": "i1",
+   "title": "API cây danh mục trả 500 ngẫu nhiên & pod chết khi tải tăng",
+   "alert": "Error rate 14% trên service catalog-api (JDK 17, container 1 GB RAM, -Xmx512m). Log có request chết đột ngột; sau khi một dev đặt thêm -Xss4m để \"cho rộng chỗ\", pod bắt đầu bị restart bất thường lúc tải cao.",
+   "context": "Service Spring Boot dùng Tomcat 300 thread để tải cây danh mục sản phẩm từ DB và dựng DTO JSON trả về client. Một vài bản ghi danh mục mới nhập có quan hệ cha-con sâu bất thường hoặc tạo vòng lặp.",
+   "tools": [
+    {
+     "name": "tail -n 40 /var/log/catalog-api.log",
+     "minutes": 2,
+     "useful": true,
+     "output": "2026-11-25 02:14:09.412 ERROR [http-nio-8080-exec-12] o.a.c.c.C.[.[.[/].[dispatcherServlet] : Servlet.service() threw exception\njava.lang.StackOverflowError: null\n\tat com.shop.catalog.CategoryMapper.toDto(CategoryMapper.java:48)\n\tat com.shop.catalog.CategoryMapper.mapChildren(CategoryMapper.java:61)\n\tat com.shop.catalog.CategoryMapper.toDto(CategoryMapper.java:48)\n\tat com.shop.catalog.CategoryMapper.mapChildren(CategoryMapper.java:61)\n\tat com.shop.catalog.CategoryMapper.toDto(CategoryMapper.java:48)\n\tat com.shop.catalog.CategoryMapper.mapChildren(CategoryMapper.java:61)"
+    },
+    {
+     "name": "jcmd 1 VM.flags",
+     "minutes": 1,
+     "useful": true,
+     "output": "1:\n-XX:CICompilerCount=2 -XX:ConcGCThreads=1 -XX:G1HeapRegionSize=1048576 -XX:InitialHeapSize=536870912 -XX:MaxHeapSize=536870912 -XX:MaxMetaspaceSize=134217728 -XX:ThreadStackSize=4096 -XX:+UseG1GC"
+    },
+    {
+     "name": "jcmd 1 VM.native_memory summary",
+     "minutes": 2,
+     "useful": true,
+     "output": "Native Memory Tracking:\n\nTotal: reserved=3184120KB, committed=946200KB\n-                 Java Heap (reserved=524288KB, committed=524288KB)\n-                     Class (reserved=1064960KB, committed=29184KB)\n-                    Thread (reserved=1249280KB, committed=312400KB)\n                            (thread #305)\n-                      Code (reserved=247744KB, committed=36480KB)\n-                        GC (reserved=58420KB, committed=58420KB)"
+    },
+    {
+     "name": "df -h /tmp",
+     "minutes": 1,
+     "useful": false,
+     "output": "Filesystem      Size  Used Avail Use% Mounted on\noverlay          20G  2.4G   17G  12% /tmp"
+    },
+    {
+     "name": "kubectl delete pod catalog-api-7f9b",
+     "minutes": 2,
+     "useful": false,
+     "destructive": true,
+     "warn": "Mất bằng chứng: xoá pod làm mất trạng thái NMT committed, VM.flags và log stack trace ngay tại thời điểm lỗi.",
+     "output": "pod \"catalog-api-7f9b\" deleted.\nPod mới khởi động lại; trạng thái NMT committed và log stack trace trước lúc lỗi đã bị xoá sạch."
+    }
+   ],
+   "diagnosis": {
+    "options": [
+     "Heap -Xmx512m quá nhỏ gây OutOfMemoryError: Java heap space",
+     "Đệ quy gián tiếp không chặn vòng lặp gây StackOverflowError, và việc đặt -Xss4m khiến 305 thread phình Native Stack committed đẩy tổng RSS sát giới hạn 1 GB container",
+     "Rò rỉ Metaspace do Jackson tạo quá nhiều class động",
+     "Ổ đĩa /tmp đầy khiến Tomcat không ghi được phản hồi"
+    ],
+    "answer": 1,
+    "why": "Log ứng dụng chỉ đích danh <code>StackOverflowError</code> do chu trình gọi đệ quy gián tiếp <code>toDto ↔ mapChildren</code>. Việc dev đặt <code>-Xss4m</code> (<code>ThreadStackSize=4096</code>) không cứu được vòng lặp vô hạn mà còn làm mỗi thread giữ tới 4 MB stack reserved, đẩy <code>Thread committed</code> lên ~305 MB và tổng <code>Total committed</code> lên ~924 MB trên container 1 GB."
+   },
+   "fix": {
+    "options": [
+     "Tăng tiếp lên -Xss8m và nâng giới hạn RAM container lên 4 GB",
+     "Bỏ -Xss4m (trả về mặc định hoặc -Xss512k), đổi duyệt cây sang vòng lặp dùng Deque kèm Set visited chặn chu trình & giới hạn độ sâu",
+     "Tăng -Xmx lên 850m để chứa thêm stack frame",
+     "Gọi System.gc() trước mỗi lần gọi CategoryMapper.toDto()"
+    ],
+    "answer": 1,
+    "why": "<code>StackOverflowError</code> do đệ quy vô hạn không bao giờ hết bằng cách tăng <code>-Xss</code> — ngược lại tăng <code>-Xss</code> nhân chi phí bộ nhớ cho <b>mọi thread</b>. Sửa tận gốc bằng vòng lặp (chỉ tốn 1 Stack Frame) + <code>Set&lt;Long&gt; visited</code> chặn chu trình dữ liệu, và trả <code>-Xss</code> về mức hợp lý."
+   },
+   "debrief": "Senior: đọc log lỗi trước (thấy <code>StackOverflowError</code> và cặp hàm đệ quy gián tiếp) → kiểm tra <code>VM.flags</code> và <code>VM.native_memory summary</code> (phát hiện <code>ThreadStackSize=4096</code> làm native committed phình sát 1 GB) → sửa thuật toán từ đệ quy sang vòng lặp có chặn chu trình và gỡ <code>-Xss4m</code>. Không xoá pod trước khi thu thập log và NMT."
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "a1",
+   "title": "Stack trace StackOverflowError (JDK 17)",
+   "note": "Trích đoạn đầu của stack trace <code>StackOverflowError</code> ở mức ngoài cùng trên JDK 17. HotSpot in tối đa <code>-XX:MaxJavaStackTraceDepth=1024</code> dòng <code>at ...</code> rồi dừng hẳn (không có dòng <code>... N more</code> — dòng đó chỉ xuất hiện trong <code>Caused by:</code> / <code>Suppressed:</code>).",
+   "lines": [
+    [
+     ["Exception in thread ", "Thông báo ngoại lệ/lỗi không được bắt trong một thread cụ thể."],
+     ["\"http-nio-8080-exec-12\"", "Tên thread bị tràn stack. Vì mỗi thread có JVM Stack riêng, lỗi này phát sinh trên stack của riêng thread này (không ghi đè stack của thread khác)."],
+     [" ", ""],
+     ["java.lang.StackOverflowError", "Là <code>Error</code> (con của <code>VirtualMachineError</code>) xảy ra khi tổng kích thước các Stack Frame vượt giới hạn <code>-Xss</code> của thread. Hoàn toàn khác vùng nhớ với <code>OutOfMemoryError: Java heap space</code>."]
+    ],
+    [
+     ["\tat com.shop.catalog.CategoryMapper.toDto(CategoryMapper.java:48)", "Frame ở đỉnh stack: lời gọi <code>toDto</code> đẩy 1 frame mới rồi gọi sang <code>mapChildren</code>."]
+    ],
+    [
+     ["\tat com.shop.catalog.CategoryMapper.mapChildren(CategoryMapper.java:61)", "<code>mapChildren</code> lại gọi ngược về <code>toDto</code> → đây là <b>đệ quy gián tiếp (mutual recursion)</b>, rất hay gặp khi serialize quan hệ 2 chiều <code>parent ↔ children</code> mà quên cắt vòng."]
+    ],
+    [
+     ["\tat com.shop.catalog.CategoryMapper.toDto(CategoryMapper.java:48)", "Mẫu lặp 2 dòng liên tiếp xác nhận chu trình gọi vô hạn đang chồng frame mới liên tục lên Stack."]
+    ],
+    [
+     ["\tat com.shop.catalog.CategoryMapper.mapChildren(CategoryMapper.java:61)", "<b>Chỗ hay đọc sai:</b> Một <code>StackOverflowError</code> ở mức ngoài cùng in tối đa <code>-XX:MaxJavaStackTraceDepth=1024</code> dòng <code>at ...</code> rồi <b>dừng luôn</b>, không có dòng <code>... N more</code> (dòng <code>... N more</code> chỉ có trong <code>Caused by:</code> hoặc <code>Suppressed:</code> để chỉ N frame trùng với trace bao ngoài). Vì bị cắt ở 1.024 dòng, ta thường không thấy frame <code>main()</code> hay điểm vào controller ở đáy stack!"]
+    ]
+   ]
+  },
+  {
+   "id": "a2",
+   "title": "NMT: jcmd VM.native_memory summary (JDK 17)",
+   "note": "Chạy với <code>-XX:NativeMemoryTracking=summary</code> rồi gõ <code>jcmd &lt;pid&gt; VM.native_memory summary</code>.",
+   "lines": [
+    [
+     ["Native Memory Tracking:", "Công cụ tích hợp của HotSpot để xem toàn bộ bộ nhớ JVM dùng — gồm cả Heap lẫn các vùng native ngoài Heap mà <code>Runtime.getRuntime()</code> không hề thấy."]
+    ],
+    [
+     ["Total: ", ""],
+     ["reserved=2412640KB", "Tổng không gian địa chỉ ảo đã đặt chỗ với OS (~2.3 GB). <b>Không</b> phải RAM vật lý đang ăn."],
+     [", ", ""],
+     ["committed=698420KB", "Tổng RAM đã commit (~682 MB). Đây là con số cần đối chiếu với container memory limit (chứ không chỉ nhìn Heap 512 MB!)."]
+    ],
+    [
+     ["-                 Java Heap (", ""],
+     ["reserved=524288KB, committed=524288KB", "Java Heap 512 MB — đây là vùng <b>duy nhất</b> mà <code>Runtime.getRuntime().totalMemory()/maxMemory()</code> báo cáo."],
+     [")", ""]
+    ],
+    [
+     ["-                     Class (", ""],
+     ["reserved=1064960KB, committed=28416KB", "Metaspace + Compressed Class Space (~28 MB committed). Chỉ lưu class metadata (<code>InstanceKlass</code>, bytecode, constant pool); giá trị <code>static</code> field nằm ở dòng <code>Java Heap</code> phía trên."],
+     [")", ""]
+    ],
+    [
+     ["-                    Thread (", ""],
+     ["reserved=312400KB", "305 thread × ~1 MB <code>-Xss</code> ≈ 305 MB <b>reserved</b> — khớp phép nhân <code>N × -Xss</code>."],
+     [", ", ""],
+     ["committed=26880KB", "<b>Điểm quan trọng:</b> thực tế mới commit ~26.8 MB (~88 KB/thread) vì OS chỉ cấp trang nhớ vật lý 4 KB khi stack frame thực sự chạm xuống. Nhưng nếu mọi thread cùng vào call stack sâu, số này sẽ phình mạnh."],
+     [")", ""]
+    ],
+    [
+     ["                            (thread #305)", "Tổng số platform thread JVM đang quản lý (Tomcat worker + GC + JIT compiler + JVM internal threads)."]
+    ],
+    [
+     ["-                      Code (reserved=247744KB, committed=34120KB)", "Code Cache chứa mã máy sau khi JIT C1/C2 biên dịch (ngoài Heap)."]
+    ],
+    [
+     ["-                        GC (reserved=58420KB, committed=58420KB)", "Cấu trúc nội bộ của bộ thu gom rác (như Remembered Set, Card Table của G1) — cũng nằm ngoài Heap!"]
+    ]
+   ]
+  }
+ ],
+ "challenges": [
+  {
+   "id": "c1",
+   "goal": "Chạy xong bài toán tính tổng ở kịch bản Đệ quy với N ≥ 3.500 và -Xss ≤ 512 KB mà KHÔNG bị StackOverflowError.",
+   "hint": "Mở kịch bản 'Đệ quy tràn Stack' (hoặc chỉnh N ≥ 3500, -Xss ≤ 512 KB). Bạn có 2 cách: giảm kích thước frame (ít biến cục bộ hơn) để 3.500 frame lọt vừa 448 KB hữu dụng, HOẶC tối ưu triệt để bằng cách chuyển sang chế độ 'Vòng lặp' (chỉ tốn 1 Stack Frame), rồi bấm Chạy hết.",
+   "check": "ch1",
+   "why": "Hai cách giải thích chính xác hai đòn bẩy thật của JVM Stack: giảm kích thước mỗi Stack Frame giúp tăng độ sâu cực đại nhưng vẫn tuyến tính O(n) và mong manh; chuyển sang vòng lặp đưa độ sâu về hằng số O(1) (1 frame) nên không bao giờ tràn dù -Xss256k."
+  },
+  {
+   "id": "c2",
+   "goal": "Trên bộ tính NMT (Card 2), giả lập ≥ 800 thread với độ sâu call stack ≥ 200 frame sao cho Native Stack Committed &lt; 150 MB và KHÔNG có nguy cơ StackOverflowError.",
+   "hint": "Thử đặt 800 thread và độ sâu 200 ở mô hình Platform Thread (JDK 17): giảm -Xss chỉ giảm Reserved chứ không giảm Committed (và giảm quá sâu sẽ báo nguy cơ tràn stack!). Hãy đổi sang mô hình Virtual Threads (JDK 21+, JEP 444) để xem chuyện gì xảy ra với Native Stack.",
+   "check": "ch2",
+   "why": "Với Platform Thread (JDK 17), giảm <code>-Xss</code> chỉ giảm địa chỉ ảo <code>reserved</code>; mỗi thread chạm sâu 200 frame vẫn commit đúng lượng trang nhớ đó (~169 MB cho 800 thread), còn hạ <code>-Xss</code> thấp hơn nhu cầu sẽ gây <code>StackOverflowError</code>. Virtual Thread (Java 21+, JEP 444) lưu stack chunk động trên Java Heap, chỉ giữ vài carrier thread native nên Native Stack Committed tụt xuống vài MB."
+  }
+ ],
+ "interview": [
+  {
+   "ids": ["F02-Q1"],
+   "q": "Stack Frame là gì? Khi nào được tạo và hủy?",
+   "points": [
+    "<b>Stack Frame</b> là khối bộ nhớ trên JVM Stack đại diện cho <b>một lời gọi method đang thực thi</b>.",
+    "Cơ chế LIFO: khi gọi method → <b>push</b> một frame mới lên đỉnh stack của thread hiện tại; khi method <code>return</code> (hoặc ném exception thoát khỏi method) → <b>pop</b> frame và giải phóng ngay lập tức.",
+    "Bên trong mỗi frame có 3 phần (JVMS §2.6): <b>Local Variable Array</b> (tham số + biến cục bộ: primitive hoặc reference), <b>Operand Stack</b> (ngăn xếp tính toán cho bytecode như <code>iload</code>/<code>iadd</code>), và <b>Frame Data</b> (tham chiếu Runtime Constant Pool, return address, bảng exception handler)."
+   ],
+   "lab": "hoc",
+   "preset": "basic"
+  },
+  {
+   "ids": ["F02-Q2"],
+   "q": "Tại sao StackOverflowError xảy ra? Cách phòng tránh?",
+   "points": [
+    "Mỗi platform thread có giới hạn kích thước stack cố định (cấu hình bằng <code>-Xss</code>, mặc định thường ~1 MB trên 64-bit). Mỗi lời gọi method lồng nhau đẩy thêm 1 frame; khi tổng kích thước frame vượt vùng hữu dụng của <code>-Xss</code> thì JVM ném <code>StackOverflowError</code>.",
+    "Nguyên nhân phổ biến: đệ quy thiếu/sai base case, đệ quy quá sâu (Java 17/21+ không có Tail-Call Optimization), hoặc đệ quy gián tiếp (ví dụ serialize vòng lặp <code>parent ↔ children</code> trong JSON/<code>toString</code>).",
+    "Tăng <code>-Xss</code> chỉ là giải pháp tình thế và nhân chi phí bộ nhớ cho <b>mọi thread</b>. <b>Fix đúng</b>: chuyển đệ quy sang vòng lặp (dùng <code>Deque</code> tường minh nếu duyệt cây/đồ thị) và chặn chu trình bằng tập <code>visited</code>."
+   ],
+   "lab": "hoc",
+   "preset": "recursionCrash"
+  },
+  {
+   "ids": ["F02-Q3"],
+   "q": "Heap shared giữa các threads nghĩa là gì? Hệ quả?",
+   "points": [
+    "Trong một JVM process chỉ có <b>một vùng Java Heap chung</b>: mọi thread đều có thể truy cập cùng một object nếu cùng giữ tham chiếu tới nó.",
+    "Hệ quả: hai thread cùng đọc-sửa-ghi trạng thái mutable trên cùng object sẽ gây <b>race condition / lost update</b> hoặc lỗi visibility → cần bất biến (immutable), <code>synchronized</code>, <code>Lock</code>, <code>volatile</code> hoặc <code>Atomic*</code> (xem lab 11).",
+    "Ngược lại, <b>JVM Stack là per-thread</b>: biến cục bộ primitive và tham chiếu cục bộ trên stack không bị thread khác truy cập trực tiếp → tự nhiên thread-safe (lưu ý: nếu 2 thread giữ tham chiếu tới <i>cùng 1 object</i> trên Heap thì bản thân object đó vẫn không thread-safe)."
+   ],
+   "lab": "hoc",
+   "preset": "multiThread"
+  },
+  {
+   "ids": ["F02-Q4"],
+   "q": "Reference nằm ở đâu? Object nằm ở đâu?",
+   "points": [
+    "<b>Biến tham chiếu cục bộ</b> (ví dụ <code>p</code> trong <code>Person p = new Person(\"Minh\", 30)</code>) nằm trong Local Variable Array của Stack Frame; còn <b>object dữ liệu thực</b> (<code>Person</code>) nằm trên <b>Java Heap</b>.",
+    "<b>Lưu ý hay nhầm 1:</b> Primitive cục bộ (<code>int age = 25</code>) nằm trên Stack, nhưng primitive là <b>instance field</b> (<code>p.age</code>) nằm gói bên trong object trên <b>Heap</b>.",
+    "<b>Lưu ý hay nhầm 2:</b> Trên HotSpot JDK 7+/17, giá trị <b>static field</b> (cả primitive lẫn reference) nằm trong object <code>java.lang.Class</code> trên <b>Heap</b> (Metaspace chỉ giữ class metadata). Ngoài ra C2 Escape Analysis có thể làm Scalar Replacement tách field của object không escape ra biến/thanh ghi cục bộ."
+   ],
+   "lab": "hoc",
+   "preset": "basic"
+  },
+  {
+   "ids": ["F02-Q5"],
+   "q": "Flag -Xss dùng để làm gì? Ảnh hưởng gì?",
+   "points": [
+    "<code>-Xss</code> quy định kích thước stack tối đa cho <b>mỗi platform thread</b> (ví dụ <code>-Xss512k</code>, <code>-Xss1m</code>); hoàn toàn tách biệt với <code>-Xms</code>/<code>-Xmx</code> (Heap).",
+    "Tăng <code>-Xss</code> cho phép call stack sâu hơn trước khi gặp <code>StackOverflowError</code>, nhưng nhân lượng bộ nhớ native reserved theo số thread (1.000 thread × 2 MB = 2 GB reserved).",
+    "Phân biệt senior: <code>-Xss</code> là dung lượng <b>reserved</b>; RSS thực tế (<b>committed</b>) tăng theo OS page 4 KB đã chạm — dùng <code>jcmd &lt;pid&gt; VM.native_memory summary</code> để kiểm tra. Ở Java 21+ (JEP 444), Virtual Thread lưu stack động trên Heap nên không chịu chi phí <code>-Xss</code> mỗi thread."
+   ],
+   "lab": "hoc",
+   "preset": "multiThread"
+  },
+  {
+   "ids": ["F02-Q6"],
+   "q": "So sánh Stack và Heap? (Bảng 6 tiêu chí)",
+   "points": [
+    "<b>Phạm vi &amp; Thread-safety:</b> Stack per-thread (tự nhiên thread-safe) vs Heap shared toàn JVM (cần sync).",
+    "<b>Nội dung:</b> Stack chứa Stack Frame (local primitives + references + operand stack) vs Heap chứa objects, arrays, String Pool, <code>Class</code> mirror.",
+    "<b>Kích thước &amp; tốc độ:</b> Stack nhỏ (vài trăm KB – 1 MB/thread), cấp phát/huỷ cực nhanh theo LIFO vs Heap lớn (vài trăm MB – hàng chục GB), quản lý phức tạp hơn.",
+    "<b>Thu gom &amp; lỗi tràn:</b> Stack tự pop khi <code>return</code>, tràn gây <code>StackOverflowError</code> (flag <code>-Xss</code>); Heap do GC quản lý, tràn gây <code>OutOfMemoryError: Java heap space</code> (flag <code>-Xms/-Xmx</code>)."
+   ],
+   "lab": "hoc",
+   "preset": "basic"
+  },
+  {
+   "ids": ["F02-Q7"],
+   "q": "GC có quản lý Stack không? Tại sao?",
+   "points": [
+    "<b>Không.</b> GC chỉ quản lý vùng <b>Java Heap</b> (và dọn class unloaded trong Metaspace).",
+    "Stack hoạt động theo cấu trúc LIFO tất định: ngay khi method <code>return</code>, con trỏ stack lùi lại (pop frame) và vùng nhớ của frame đó được giải phóng tức thì, không cần quét hay gom rác.",
+    "Tuy nhiên, các biến tham chiếu đang nằm trong những Stack Frame còn sống chính là một nhóm <b>GC Roots</b> quan trọng giúp GC biết object nào trên Heap vẫn còn reachable (xem chi tiết ở lab 04)."
+   ],
+   "lab": "hoc",
+   "preset": "passByValue"
+  },
+  {
+   "ids": ["F02-Q8", "B02-Q2"],
+   "q": "Java pass-by-value hay pass-by-reference? Giải thích?",
+   "points": [
+    "Java <b>luôn luôn pass-by-value</b> cho mọi kiểu dữ liệu (JLS §8.4.1) — không bao giờ có pass-by-reference như <code>&amp;</code> trong C++ hay <code>ref</code> trong C#.",
+    "Với <b>primitive</b>: copy giá trị vào tham số của frame mới → gán lại bên trong method không ảnh hưởng biến ở caller.",
+    "Với <b>object/array</b>: giá trị được copy là <b>giá trị địa chỉ tham chiếu</b>. Vì cả hai frame cùng trỏ tới 1 object trên Heap nên <b>mutate field/phần tử</b> sẽ ảnh hưởng caller; nhưng <b>re-assign tham số</b> sang <code>new ...</code> chỉ đổi mũi tên cục bộ, hoàn toàn không đổi biến ở caller."
+   ],
+   "lab": "hoc",
+   "preset": "passByValue"
+  },
+  {
+   "ids": ["B02-Q1"],
+   "q": "Array vs ArrayList khác gì?",
+   "points": [
+    "<b>Kích thước:</b> Array cố định (fixed-size) lúc cấp phát trên Heap; <code>ArrayList</code> tự co giãn bằng cách cấp phát mảng mới lớn hơn 1.5 lần và copy sang (xem lab 05).",
+    "<b>Kiểu phần tử:</b> Array chứa trực tiếp primitive (<code>int[]</code> — gọn bộ nhớ, cache-friendly) lẫn object; <code>ArrayList&lt;Integer&gt;</code> chỉ chứa object reference (tốn boxing + header).",
+    "<b>API &amp; Type safety:</b> Array dùng field <code>.length</code> và <b>covariant</b> (dễ dính <code>ArrayStoreException</code> runtime); <code>ArrayList</code> dùng method <code>.size()</code>, có <code>add/remove</code> và <b>invariant</b> qua Generics."
+   ],
+   "lab": "hoc",
+   "preset": "jaggedCovariance"
+  },
+  {
+   "ids": ["B02-Q3"],
+   "q": "Method overloading resolved khi nào? Dựa vào gì?",
+   "points": [
+    "Overloading được phân giải tại <b>compile-time</b> (static/early binding) dựa trên kiểu tĩnh của đối số.",
+    "Dựa vào <b>tên method + số lượng + kiểu + thứ tự tham số</b> — <b>không</b> dựa trên return type (trùng tham số mà chỉ khác return type sẽ lỗi biên dịch).",
+    "Thứ tự ưu tiên của compiler: khớp chính xác (exact match) → widening primitive (<code>int → long → double</code>) → autoboxing → varargs. Nếu không có ứng viên cụ thể nhất thì báo lỗi ambiguous (xem chi tiết overload vs override ở lab 06)."
+   ],
+   "lab": "ghichu"
+  },
+  {
+   "ids": ["B02-Q4"],
+   "q": "Varargs hoạt động thế nào bên trong?",
+   "points": [
+    "Varargs (<code>int... nums</code>) chỉ là cú pháp gọn: tại call site, compiler tự sinh mã cấp phát một <b>mảng trên Heap</b> — ví dụ <code>sum(10, 20, 30)</code> thành <code>sum(new int[]{10, 20, 30})</code>.",
+    "Mỗi method chỉ có tối đa 1 tham số varargs và bắt buộc đặt ở <b>vị trí cuối cùng</b>.",
+    "Lưu ý hiệu năng: gọi hàm varargs trong hot loop có thể tạo nhiều mảng tạm trên Heap (nếu không được C2 scalar replace); trong overload, exact match luôn ưu tiên hơn varargs."
+   ],
+   "lab": "hoc",
+   "preset": "basic"
+  },
+  {
+   "ids": ["B02-Q5"],
+   "q": "Tại sao String immutable? Hệ quả gì?",
+   "points": [
+    "<code>String</code> bất biến vì: (1) an toàn cho <b>String Pool</b> (nhiều tham chiếu chia sẻ cùng một object trên Heap mà không sợ bên này sửa làm hỏng bên kia); (2) <b>thread-safe</b> tự nhiên; (3) cache <code>hashCode</code> an toàn làm key <code>HashMap</code>; (4) bảo mật cho URL, tên file, class name.",
+    "Hệ quả: mọi phép biến đổi (<code>toUpperCase</code>, <code>replace</code>, <code>+</code>) đều tạo <b>String mới trên Heap</b>, giữ nguyên chuỗi gốc.",
+    "Nối chuỗi bằng <code>+</code> trong vòng lặp tạo rác bậc hai O(n²) ngay cả trên Java 17 (JEP 280 không tối ưu xuyên vòng lặp) → trong loop luôn dùng <code>StringBuilder</code> (buffer mutable tăng <code>old*2 + 2</code>)."
+   ],
+   "lab": "hoc",
+   "preset": "stringPlusLoop"
+  },
+  {
+   "ids": ["B02-Q6"],
+   "q": "Arrays.sort() dùng algorithm gì?",
+   "points": [
+    "Cho mảng <b>primitive</b> (<code>int[]</code>, <code>double[]</code>…): dùng <b>Dual-Pivot Quicksort</b> (O(n log n) trung bình, sắp xếp tại chỗ ít tốn thêm bộ nhớ, <b>không cần stable</b> vì các primitive bằng nhau không có identity riêng).",
+    "Cho mảng <b>Object</b> (<code>Object[]</code>, <code>String[]</code>…): dùng <b>TimSort</b> (kết hợp Merge Sort + Insertion Sort, O(n log n) worst-case, <b>stable</b> — giữ nguyên thứ tự tương đối của các phần tử bằng nhau).",
+    "Với dữ liệu lớn nhiều nhân CPU, JDK có thêm <code>Arrays.parallelSort()</code> chạy song song trên <code>ForkJoinPool.commonPool()</code>."
+   ],
+   "lab": "ghichu"
+  },
+  {
+   "ids": ["B02-Q7"],
+   "q": "Recursion vs Iteration — khi nào dùng gì?",
+   "points": [
+    "<b>Đệ quy (Recursion):</b> diễn đạt gọn cho bài toán phân rã tự nhiên (duyệt cây nông, chia để trị), nhưng mỗi bước tốn 1 Stack Frame mới (O(depth) bộ nhớ Stack).",
+    "<b>Vòng lặp (Iteration):</b> chạy trong <b>đúng 1 Stack Frame</b> (O(1) Stack), không có overhead push/pop frame và không bao giờ gặp <code>StackOverflowError</code>.",
+    "Vì HotSpot JVM (Java 17 và cả 21+) <b>không có Tail-Call Optimization (TCO)</b>, bất kỳ dữ liệu đầu vào nào có độ sâu không kiểm soát được (cây từ DB/user, danh sách liên kết dài) đều nên viết bằng vòng lặp (kèm <code>Deque</code> nếu cần mô phỏng stack trên Heap)."
+   ],
+   "lab": "hoc",
+   "preset": "recursionIterative"
+  },
+  {
+   "ids": ["B02-Q8"],
+   "q": "Array covariance là gì? Tại sao nguy hiểm?",
+   "points": [
+    "Mảng Java có tính <b>covariant</b>: vì <code>String</code> là con của <code>Object</code> nên <code>String[]</code> được coi là con của <code>Object[]</code> → <code>Object[] o = new String[2];</code> biên dịch hợp lệ.",
+    "Nguy hiểm: compiler cho phép viết <code>o[1] = 42;</code> (vì <code>o</code> có kiểu tĩnh <code>Object[]</code>), nhưng lúc chạy JVM kiểm tra kiểu thực trên Heap (<code>String[]</code>) và ném <code>ArrayStoreException</code>.",
+    "Generics trong Java (<code>List&lt;String&gt;</code>) khắc phục lỗi thiết kế này bằng tính <b>invariant</b>: <code>List&lt;Object&gt; l = new ArrayList&lt;String&gt;()</code> bị chặn ngay lúc compile (xem thêm lab 07)."
+   ],
+   "lab": "hoc",
+   "preset": "jaggedCovariance"
+  }
+ ],
+ "corrections": [
+  {
+   "where": "F02 §3.5 & S01 §2.3, §2.5",
+   "claim": "Static field nằm trong Metaspace (Method Area), không nằm trên Heap, và sống suốt đời class.",
+   "fix": "JVMS coi Method Area là khái niệm logic, nhưng trên <b>HotSpot JDK 7+/17</b> (<b>JDK-7017732</b> chuyển static fields sang Class mirror; <b>JEP 122</b> bỏ PermGen ở JDK 8), <b>giá trị của static field</b> được lưu trong object <code>java.lang.Class</code> nằm trên <b>Java Heap</b>. Metaspace (native memory) chỉ lưu class metadata (<code>InstanceKlass</code>, bytecode, constant pool). Ngoài ra static field có thể bị thu hồi nếu <code>ClassLoader</code> của class đó bị GC unload.",
+   "source": "https://bugs.openjdk.org/browse/JDK-7017732"
+  },
+  {
+   "where": "F02 §4.4",
+   "claim": "Với Escape Analysis, JVM có thể allocate object đó trên Stack thay vì Heap.",
+   "fix": "HotSpot C2 <b>không</b> cấp phát nguyên khối object (kèm object header) lên Stack. C2 thực hiện <b>Scalar Replacement</b> (<code>-XX:+DoEscapeAnalysis</code> + <code>-XX:+EliminateAllocations</code>): tách các field của object không escape thành biến cục bộ/thanh ghi CPU độc lập, loại bỏ hoàn toàn phép cấp phát, và phụ thuộc mạnh vào method inlining.",
+   "source": "https://docs.oracle.com/en/java/javase/17/vm/java-hotspot-virtual-machine-performance-enhancements.html"
+  },
+  {
+   "where": "F02 §4.1b",
+   "claim": "Object Header — Mark Word chứa thông tin biased locking.",
+   "fix": "Biased locking đã bị deprecate và <b>tắt mặc định từ JDK 15</b> (JEP 374). Không nên dùng biased locking để mô tả hành vi đồng bộ mặc định trên Java 17.",
+   "source": "https://openjdk.org/jeps/374"
+  },
+  {
+   "where": "F02 §5.2 & §3.3",
+   "claim": "1000 threads × ~1 MB -Xss tiêu tốn ~1 GB stack memory thực tế.",
+   "fix": "<code>-Xss</code> là bộ nhớ <b>reserved</b> (địa chỉ ảo) mỗi platform thread. RAM vật lý thực chiếm (<b>committed / RSS</b>) tăng dần theo từng OS page 4 KB mà stack frame chạm tới — 1.000 thread ngủ nông chỉ commit vài chục MB (xem bằng NMT <code>VM.native_memory summary</code>). Ở <b>Java 21+</b> (JEP 444), Virtual Thread lưu stack động trên Java Heap thay vì stack native <code>-Xss</code>.",
+   "source": "https://openjdk.org/jeps/444"
+  },
+  {
+   "where": "F02 §5.3",
+   "claim": "-Xms mặc định ~256 MB, -Xmx mặc định ~4 GB.",
+   "fix": "JVM không gán cứng 256 MB / 4 GB; ergonomic mặc định dùng <code>InitialRAMPercentage</code> (~1.5625% RAM) và <code>MaxRAMPercentage=25</code> (25% RAM hoặc container cgroup limit). Con số 256 MB / 4 GB chỉ là kết quả riêng trên máy 16 GB RAM.",
+   "source": "https://docs.oracle.com/en/java/javase/17/gctuning/ergonomics.html"
+  },
+  {
+   "where": "B02 §8.2 (PassByValueObject)",
+   "claim": "Output in \"Inside reassign: [100, 200, 300]\" đứng trước \"After modify: [999, 2, 3]\".",
+   "fix": "Trong <code>main()</code>, dòng <code>System.out.println(\"After modify: ...\")</code> chạy trước lời gọi <code>reassignArray(original)</code>. Thứ tự output đúng phải là <code>After modify: [999, 2, 3]</code> rồi mới tới <code>Inside reassign: [100, 200, 300]</code> và <code>After reassign: [999, 2, 3]</code>.",
+   "source": "https://docs.oracle.com/javase/specs/jls/se17/html/jls-14.html#jls-14.2"
+  },
+  {
+   "where": "B02 §5.2",
+   "claim": "Nối String ít hơn 5 lần dùng + được compiler tối ưu (thành StringBuilder).",
+   "fix": "Từ <b>JDK 9 (JEP 280)</b>, phép nối <code>+</code> ngoài vòng lặp biên dịch qua <code>invokedynamic</code> (<code>StringConcatFactory</code>), không còn sinh chuỗi <code>StringBuilder</code>. Tuy nhiên trong <b>vòng lặp</b>, mỗi lần lặp vẫn cấp phát một <code>String</code> mới (O(n²)) nên vẫn phải dùng <code>StringBuilder</code> tường minh.",
+   "source": "https://openjdk.org/jeps/280"
+  },
+  {
+   "where": "S01 §3.4",
+   "claim": "list.add(1) tạo object Integer(1) mới trên Heap.",
+   "fix": "Autoboxing gọi <code>Integer.valueOf(1)</code>; vì <code>1</code> nằm trong dải cache mặc định <code>-128..127</code> (<code>IntegerCache</code>), JVM tái sử dụng object <code>Integer</code> có sẵn trên Heap thay vì cấp phát mới mỗi lần.",
+   "source": "https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/Integer.html#valueOf(int)"
+  }
+ ]
+}
+</script>
+
+<!-- ================= KHUNG JS CHUNG — KHÔNG SỬA ================= -->
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fail=msg=>{document.body.insertAdjacentHTML('afterbegin',`<div class="labErr">${esc(msg)}</div>`);console.error(msg)};
+let data;
+try{data=JSON.parse($('#lab-data').textContent)}catch(e){fail('Lỗi JSON trong #lab-data: '+e.message);throw e}
+for(const k of ['predict','incidents','artifacts','challenges','interview','corrections','sources','refs','related'])data[k]=data[k]||[];
+
+/* ---------- tiện ích ---------- */
+const colorCache={};
+function color(name){if(colorCache[name])return colorCache[name];const p=document.createElement('i');p.style.display='none';p.style.color=`var(--${name})`;document.body.appendChild(p);const c=getComputedStyle(p).color;p.remove();return colorCache[name]=c}
+const themeFns=[];
+const onTheme=fn=>themeFns.push(fn);
+const fireTheme=()=>{for(const k in colorCache)delete colorCache[k];themeFns.forEach(f=>f())};
+new MutationObserver(fireTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',fireTheme);
+function rng(seed=42){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function fit(cv){const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1,w=Math.round(W*d),h=Math.round(H*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W,H}}
+function onResize(el,fn){const ro=new ResizeObserver(()=>fn());ro.observe(el);return ro}
+function fmt(v,d=0){if(!isFinite(v))return '—';return Number(v).toLocaleString('vi-VN',{maximumFractionDigits:d,minimumFractionDigits:d})}
+function fmtMs(ms){if(!isFinite(ms))return '—';if(ms>=1000)return (ms/1000).toFixed(2)+' s';if(ms>=10)return Math.round(ms)+' ms';if(ms>=0.1)return ms.toFixed(1)+' ms';return Math.round(ms*1000)+' µs'}
+function quantile(arr,q){if(!arr.length)return NaN;const s=[...arr].sort((a,b)=>a-b);return s[Math.min(s.length-1,Math.max(0,Math.ceil(q*s.length)-1))]}
+const simVisible=()=>$('#v-hoc').classList.contains('on');
+function loop({step,draw,dt=0.02,speed=1}){
+ let run=true,acc=0,last=0,sp=speed;
+ function frame(ts){const real=last?Math.min(0.1,(ts-last)/1000):0;last=ts;
+  if(run&&simVisible()){acc+=real*sp;let n=0;while(acc>=dt&&n<2000){step(dt);acc-=dt;n++}if(n>=2000)acc=0}
+  if(draw&&simVisible())draw();requestAnimationFrame(frame)}
+ requestAnimationFrame(frame);
+ return{get running(){return run},play(){run=true},pause(){run=false},toggle(){run=!run;return run},get speed(){return sp},set speed(v){sp=v}};
+}
+function range(box,{id,label,min,max,step=1,value,fmt:f=v=>v,hint='',onInput}){
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML=`<label for="${esc(id)}"><span>${esc(label)}</span><output id="${esc(id)}-o"></output></label><input type="range" id="${esc(id)}" min="${min}" max="${max}" step="${step}">${hint?`<p class="hint">${esc(hint)}</p>`:''}`;
+ box.appendChild(row);const inp=row.querySelector('input'),out=row.querySelector('output');
+ const set=v=>{inp.value=v;out.textContent=f(+inp.value)};set(value);
+ inp.addEventListener('input',()=>{out.textContent=f(+inp.value);onInput&&onInput(+inp.value)});
+ return{set,get:()=>+inp.value,el:inp};
+}
+function seg(box,options,value,onPick){
+ box.innerHTML=options.map(([v,l])=>`<button type="button" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+ const set=v=>{for(const b of box.children)b.setAttribute('aria-pressed',b.dataset.v===String(v))};set(value);
+ box.addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;set(b.dataset.v);onPick(b.dataset.v)});return{set};
+}
+function tiles(box,items){box.innerHTML=items.map(([l,v,bad])=>`<div class="tile${bad?' bad':''}"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join('')}
+
+/* ---------- tiến độ (localStorage, có thể không có) ---------- */
+const KEY='lab-progress:'+data.id;
+let prog={};try{prog=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+for(const k of ['predict','incident','challenge','interview'])prog[k]=prog[k]||{};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}renderProgress()}
+function renderProgress(){
+ const n=o=>Object.keys(o).length;const parts=[];
+ if(data.predict.length)parts.push(`Dự đoán <b>${Object.values(prog.predict).filter(p=>p.ran).length}/${data.predict.length}</b>`);
+ if(data.incidents.length)parts.push(`Ca trực <b>${n(prog.incident)}/${data.incidents.length}</b>`);
+ if(data.challenges.length)parts.push(`Thử thách <b>${n(prog.challenge)}/${data.challenges.length}</b>`);
+ if(data.interview.length)parts.push(`Phỏng vấn sẵn sàng <b>${Object.values(prog.interview).filter(v=>v===3).length}/${data.interview.length}</b>`);
+ $('#labProgress').innerHTML=parts.join(' · ');
+}
+
+let api={MODEL:{},PRESETS:{},CHECKS:{},applyPreset:()=>{}};
+const VIEWS=['hoc','dieutra','doc','thuthach','phongvan','ghichu'];
+function route(){
+ const h=location.hash.slice(1);const v=VIEWS.includes(h)&&!$('#v-'+h).hidden?h:'hoc';
+ for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);
+ for(const a of $$('nav.tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);
+}
+function go(view){if(location.hash==='#'+view)route();else location.hash=view;window.scrollTo(0,0)}
+function runPreset(name){if(!name)return;if(!api.PRESETS[name]){fail(`Preset "${name}" không có trong PRESETS`);return}api.applyPreset(name);go('hoc');setTimeout(()=>$('#stage')?.scrollIntoView({block:'start'}),30)}
+
+/* ---------- header ---------- */
+function renderHeader(){
+ $('#labTitle').textContent=data.title;$('#labGoal').innerHTML=data.goal||'';
+ const tier={full:'Lab đầy đủ',medium:'Lab vừa',light:'Lab nhẹ'}[data.tier]||data.tier;
+ $('#labChips').innerHTML=`<span class="chipx">${esc(tier)}</span>`+data.sources.map(s=>`<span class="chipx" title="${esc(s.path)}">${esc(s.code)}</span>`).join('')+data.related.filter(r=>/^(02|04|13)-/.test(r.href)).map(r=>`<a class="chipx" href="${esc(r.href)}">→ ${esc(r.title)}</a>`).join('');
+ const hide=(view,empty)=>{$('#v-'+view).hidden=empty;const a=$(`nav.tabs a[href="#${view}"]`);if(a)a.hidden=empty};
+ hide('dieutra',!data.incidents.length);hide('doc',!data.artifacts.length);hide('thuthach',!data.challenges.length);hide('phongvan',!data.interview.length);
+}
+
+/* ---------- dự đoán → chạy → giải thích ---------- */
+function renderPredict(){
+ const box=$('#predictBox');
+ box.innerHTML=data.predict.map((p,i)=>{const st=prog.predict[p.id];const ran=st&&st.ran;
+  return `<article class="pq" data-i="${i}"><p class="sc">${p.scenario||''}</p><h3>${i+1}. ${p.q}</h3>
+  <div class="opts">${p.options.map((o,j)=>{let c='opt';if(st&&st.choice===j)c+=ran?(j===p.answer?' right':' wrong'):' pick';if(ran&&j===p.answer)c+=' right';return `<button class="${c}" data-j="${j}" ${st?'disabled':''}>${o}</button>`}).join('')}</div>
+  ${st&&!ran?`<div class="btns" style="margin-top:8px"><button class="pri" data-run>${p.preset?'▶ Chạy kiểm chứng':'Xem đáp án'}</button></div>`:''}
+  ${ran?`<div class="why"><span class="verdict ${st.choice===p.answer?'ok':'no'}">${st.choice===p.answer?'Đúng.':'Chưa đúng.'}</span> ${p.why}<div class="btns" style="margin-top:8px">${p.preset?'<button data-run>Chạy lại kịch bản</button>':''}<button data-redo>Làm lại câu này</button></div></div>`:''}
+  </article>`}).join('')||'<p class="hint">Lab này chưa có câu dự đoán.</p>';
+}
+$('#predictBox').addEventListener('click',e=>{
+ const art=e.target.closest('.pq');if(!art)return;const p=data.predict[+art.dataset.i];
+ const o=e.target.closest('button[data-j]');
+ if(o&&!prog.predict[p.id]){prog.predict[p.id]={choice:+o.dataset.j,ran:false};save();renderPredict();return}
+ if(e.target.closest('[data-run]')){prog.predict[p.id].ran=true;save();renderPredict();if(p.preset)runPreset(p.preset);return}
+ if(e.target.closest('[data-redo]')){delete prog.predict[p.id];save();renderPredict()}
+});
+
+/* ---------- ca trực ---------- */
+let inc=null,incState=null;
+function renderIncPick(){$('#incPick').innerHTML=data.incidents.map((x,i)=>`<button data-i="${i}" aria-pressed="${inc===i}">${i+1}. ${esc(x.title)}${prog.incident[x.id]!=null?` <span class="done-mark">${prog.incident[x.id]}đ</span>`:''}</button>`).join('')}
+function openInc(i){inc=i;incState={used:[],min:0,diag:null,fix:null,lost:false};renderIncPick();renderInc()}
+function renderInc(){
+ const x=data.incidents[inc],s=incState;if(!x){$('#incBox').innerHTML='';return}
+ const opt=(kind,o,j)=>{const pick=s[kind]===j,done=s[kind]!=null,key=kind==='diag'?'diagnosis':'fix';let c='opt';if(done&&j===x[key].answer)c+=' right';else if(pick)c+=' wrong';return `<button class="${c}" data-k="${kind}" data-j="${j}" ${done||(kind==='diag'?!s.used.length:s.diag==null)?'disabled':''}>${o}</button>`};
+ let res='';
+ if(s.fix!=null){const sc=scoreInc(x,s);prog.incident[x.id]=Math.max(prog.incident[x.id]||0,sc);save();renderIncPick();
+  res=`<div class="why"><div class="score">${sc}/100 điểm · ${s.min} phút</div><p><b>Chẩn đoán:</b> ${x.diagnosis.why}</p><p><b>Cách sửa:</b> ${x.fix.why}</p><p><b>Cách senior làm:</b> ${x.debrief}</p><div class="btns"><button data-again>Làm lại ca này</button></div></div>`}
+ $('#incBox').innerHTML=`<div class="inc"><div>
+  <div class="alert"><span>CẢNH BÁO</span>${x.alert}</div><p>${x.context||''}</p>
+  <h4>Công cụ</h4><div class="tools">${x.tools.map((t,j)=>`<button data-t="${j}" class="${s.used.includes(j)?'used':''}" ${s.used.includes(j)||s.fix!=null?'disabled':''}>${esc(t.name)}<small>${t.minutes} phút</small></button>`).join('')}</div>
+  <h4>Chẩn đoán</h4><div class="opts">${x.diagnosis.options.map((o,j)=>opt('diag',o,j)).join('')}</div>
+  <h4>Cách sửa</h4><div class="opts">${x.fix.options.map((o,j)=>opt('fix',o,j)).join('')}</div>${res}
+ </div><div><h4>Nhật ký điều tra <span class="hint">· t = ${s.min} phút</span></h4><pre class="term journal">${s.used.length?s.used.map(j=>{const t=x.tools[j];return `<span class="cmd">$ ${esc(t.name)}</span>\n${esc(t.output)}${t.destructive?`\n<span class="warn">⚠ ${esc(t.warn||'Thao tác này gây hại: làm mất bằng chứng hoặc làm sự cố nặng hơn.')}</span>`:''}`}).join('\n\n'):'Chưa chạy công cụ nào.'}</pre></div></div>`;
+}
+function scoreInc(x,s){let sc=(s.diag===x.diagnosis.answer?40:0)+(s.fix===x.fix.answer?40:0)+20;for(const j of s.used){const t=x.tools[j];if(t.destructive)sc-=15;else if(!t.useful)sc-=5}return Math.max(0,sc)}
+$('#incPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)openInc(+b.dataset.i)});
+$('#incBox').addEventListener('click',e=>{
+ const x=data.incidents[inc],s=incState;if(!x)return;
+ const t=e.target.closest('button[data-t]');if(t){const j=+t.dataset.t;s.used.push(j);s.min+=x.tools[j].minutes;renderInc();return}
+ const o=e.target.closest('button[data-k]');if(o){s[o.dataset.k]=+o.dataset.j;renderInc();return}
+ if(e.target.closest('[data-again]'))openInc(inc);
+});
+
+/* ---------- đọc output thật ---------- */
+let art=0;
+function renderArt(){
+ const a=data.artifacts[art];if(!a)return;
+ $('#artPick').innerHTML=data.artifacts.map((x,i)=>`<button data-i="${i}" aria-pressed="${i===art}">${esc(x.title)}</button>`).join('');
+ $('#artBox').innerHTML=a.lines.map((line,li)=>`<div class="aline">${line.map(([t,d],ti)=>`<span class="tok${d?' has':''}" ${d?`tabindex="0" data-l="${li}" data-t="${ti}"`:''}>${esc(t)}</span>`).join('')}</div>`).join('');
+ $('#artNote').innerHTML=a.note||'';$('#artExplain').textContent='Chọn một phần có gạch chân.';
+}
+function showTok(el){const a=data.artifacts[art];const [t,d]=a.lines[+el.dataset.l][+el.dataset.t];$$('#artBox .tok.sel').forEach(x=>x.classList.remove('sel'));el.classList.add('sel');$('#artExplain').innerHTML=`<code>${esc(t.trim())}</code><p>${d}</p>`}
+$('#artPick').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){art=+b.dataset.i;renderArt()}});
+$('#artBox').addEventListener('click',e=>{const el=e.target.closest('.tok.has');if(el)showTok(el)});
+$('#artBox').addEventListener('keydown',e=>{const el=e.target.closest('.tok.has');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();showTok(el)}});
+
+/* ---------- thử thách ---------- */
+function renderCh(){
+ $('#chBox').innerHTML=data.challenges.map((c,i)=>`<article class="ch" data-i="${i}"><h3>${i+1}. ${c.goal} ${prog.challenge[c.id]?'<span class="done-mark">✓ Đã đạt</span>':''}</h3>
+ ${c.hint?`<details><summary>Gợi ý</summary><p>${c.hint}</p></details>`:''}
+ <div class="btns" style="margin-top:8px"><button data-go>Mở mô phỏng</button><button class="pri" data-check>Kiểm tra</button></div><div class="res"></div></article>`).join('');
+}
+$('#chBox').addEventListener('click',e=>{
+ const box=e.target.closest('.ch');if(!box)return;const c=data.challenges[+box.dataset.i];
+ if(e.target.closest('[data-go]')){go('hoc');return}
+ if(e.target.closest('[data-check]')){const fn=api.CHECKS[c.check];if(!fn){fail(`CHECKS.${c.check} chưa được định nghĩa`);return}
+  let r;try{r=fn()}catch(err){fail('Lỗi trong CHECKS.'+c.check+': '+err.message);return}
+  if(r.ok){prog.challenge[c.id]=true;save()}
+  box.querySelector('.res').innerHTML=`<div class="why"><span class="verdict ${r.ok?'ok':'no'}">${r.ok?'Đạt.':'Chưa đạt.'}</span> ${esc(r.msg||'')}${r.ok?`<p>${c.why}</p>`:''}</div>`;
+  if(r.ok&&!box.querySelector('h3 .done-mark'))box.querySelector('h3').insertAdjacentHTML('beforeend',' <span class="done-mark">✓ Đã đạt</span>')}
+});
+
+/* ---------- phỏng vấn ---------- */
+function renderIv(){
+ $('#ivBox').innerHTML=data.interview.map((q,i)=>{const r=prog.interview[i];return `<article class="iq" data-i="${i}"><div class="ids">${q.ids.map(x=>`<span>${esc(x)}</span>`).join('')}</div><h3>${q.q}</h3>
+ <div class="btns" style="margin-top:8px"><button data-show>Xem ý chính</button>${q.lab?`<button data-open>Mở thí nghiệm liên quan</button>`:''}</div>
+ <ul hidden>${q.points.map(p=>`<li>${p}</li>`).join('')}</ul>
+ <div class="btns rate" style="margin-top:6px">${[[1,'Chưa vững'],[2,'Tạm ổn'],[3,'Sẵn sàng']].map(([v,l])=>`<button data-r="${v}" aria-pressed="${r===v}">${l}</button>`).join('')}</div></article>`}).join('');
+}
+$('#ivBox').addEventListener('click',e=>{
+ const box=e.target.closest('.iq');if(!box)return;const i=+box.dataset.i,q=data.interview[i];
+ if(e.target.closest('[data-show]')){const ul=box.querySelector('ul');ul.hidden=!ul.hidden;return}
+ if(e.target.closest('[data-open]')){if(q.preset)runPreset(q.preset);else go(q.lab);return}
+ const r=e.target.closest('[data-r]');if(r){prog.interview[i]=+r.dataset.r;save();for(const b of box.querySelectorAll('[data-r]'))b.setAttribute('aria-pressed',b===r)}
+});
+
+/* ---------- ghi chú ---------- */
+function renderNotes(){
+ const link=s=>/^https?:\/\//.test(s)?`<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`:esc(s);
+ $('#corrBox').innerHTML=data.corrections.length?`<div class="scroll"><table><thead><tr><th>Chỗ trong bài</th><th>Bài viết nói</th><th>Thực tế</th><th>Nguồn</th></tr></thead><tbody>${data.corrections.map(c=>`<tr><td>${esc(c.where)}</td><td>${c.claim}</td><td>${c.fix}</td><td>${link(c.source)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Đã kiểm chứng, không thấy chỗ sai đáng kể.</p>';
+ const M=api.MODEL;const keys=Object.keys(M);
+ $('#modelBox').innerHTML=keys.length?`<table><thead><tr><th>Hằng số</th><th>Giá trị</th><th>Ý nghĩa</th><th>Căn cứ</th></tr></thead><tbody>${keys.map(k=>`<tr><td><code>${esc(k)}</code></td><td>${esc(M[k].v)}${M[k].unit?' '+esc(M[k].unit):''}</td><td>${esc(M[k].what)}</td><td>${esc(M[k].basis)}</td></tr>`).join('')}</tbody></table>`:'<p>Lab này không có mô hình số.</p>';
+ $('#srcBox').innerHTML=`<ul>${data.sources.map(s=>`<li><b>${esc(s.code)}</b> · <code>${esc(s.path)}</code></li>`).join('')}${data.refs.map(s=>`<li>Tham khảo: <b>${esc(s.code)}</b> · <code>${esc(s.path)}</code>${s.sections?' ('+esc(s.sections)+')':''}</li>`).join('')}</ul>`;
+}
+
+/* ---------- khởi động ---------- */
+function start(labApi){
+ api=Object.assign(api,labApi);
+ for(const p of data.predict)if(p.preset&&!api.PRESETS[p.preset])fail(`predict ${p.id}: preset "${p.preset}" không có trong PRESETS`);
+ for(const c of data.challenges)if(!api.CHECKS[c.check])fail(`challenge ${c.id}: CHECKS.${c.check} chưa được định nghĩa`);
+ renderHeader();renderPredict();renderIncPick();if(data.incidents.length)openInc(0);renderArt();renderCh();renderIv();renderNotes();renderProgress();route();
+}
+addEventListener('hashchange',route);
+function transport(ctl,{reset,speeds=[[0.5,'0.5×'],[1,'1×'],[2,'2×'],[5,'5×']]}={}){
+ const bp=$('#btnPlay');if(bp)bp.addEventListener('click',()=>{bp.textContent=ctl.toggle()?'Tạm dừng':'Tiếp tục'});
+ const br=$('#btnReset');if(br&&reset)br.addEventListener('click',()=>{reset();ctl.play();if(bp)bp.textContent='Tạm dừng'});
+ const sg=$('#speedSeg');if(sg)seg(sg,speeds,ctl.speed,v=>ctl.speed=+v);
+}
+window.Lab={$,$$,esc,data,color,onTheme,rng,fit,onResize,fmt,fmtMs,quantile,loop,range,seg,tiles,transport,go,start,fail};
+})();
+</script>
+
+<!-- ================= SCRIPT RIÊNG CỦA LAB W01-L02 ================= -->
+<script>
+{
+const {$,$$,esc,fit,onResize,loop,range,seg,tiles,color,onTheme,fmt,transport,start}=Lab;
+
+const MODEL={
+ FRAME_BASE_BYTES:{v:48,unit:'B',what:'Chi phí cố định 1 Stack Frame (return address, saved registers, dynamic link)',basis:'Ước lượng minh hoạ theo khung HotSpot 64-bit'},
+ SLOT_BYTES:{v:8,unit:'B',what:'Kích thước mỗi slot biến cục bộ/tham chiếu trên stack 64-bit',basis:'Word size 64-bit HotSpot (8 B/slot)'},
+ GUARD_OVERHEAD_KB:{v:64,unit:'KB',what:'Stack guard pages (red/yellow/reserved) + bootstrap frames của JVM',basis:'HotSpot StackYellowPages/RedPages/ShadowPages (ước lượng 64 KB)'},
+ OS_PAGE_KB:{v:4,unit:'KB',what:'Kích thước trang nhớ ảo OS (commit theo bội số 4 KB)',basis:'Linux/Windows x86_64 page size chuẩn'},
+ THREAD_INIT_COMMIT_KB:{v:16,unit:'KB',what:'Bộ nhớ stack commit tối thiểu khi platform thread khởi chạy nông',basis:'Ước lượng minh hoạ để thấy độ lệch Reserved vs Committed (NMT)'},
+ THREAD_HEAP_OBJ_BYTES:{v:2048,unit:'B',what:'Dung lượng object java.lang.Thread + metadata nhỏ trên Java Heap',basis:'Tương ứng ví dụ F02 §5.2 (~2 KB/thread trên Heap)'},
+ STRING_OBJ_BYTES:{v:24,unit:'B',what:'Kích thước object java.lang.String (12B header + 4B ref + 1B coder + 4B hash + padding)',basis:'HotSpot 64-bit Compressed Oops, JDK 17 Compact Strings (JEP 254)'},
+ ARRAY_HDR_BYTES:{v:16,unit:'B',what:'Header của object mảng (12B header + 4B length)',basis:'HotSpot 64-bit Compressed Oops'},
+ SB_INIT_CAP:{v:16,unit:'ký tự',what:'Dung lượng buffer mặc định của new StringBuilder()',basis:'JDK 17 java.lang.StringBuilder javadoc'},
+ VTHREAD_BASE_BYTES:{v:512,unit:'B',what:'Chi phí nền cho 1 Virtual Thread + continuation trên Heap (JDK 21+)',basis:'Ước lượng minh hoạ theo JEP 444'},
+ WEB_FRAME_KB:{v:1,unit:'KB',what:'Stack commit trung bình mỗi frame trong ứng dụng web/ORM (Card 2 NMT)',basis:'Ước lượng minh hoạ (~1 KB/frame gồm locals, saved regs, proxy/reflection)'},
+ CARRIER_THREADS:{v:8,unit:'threads',what:'Số platform carrier thread mặc định cho Virtual Threads',basis:'Giả định máy/container 8 vCPU'}
+};
+
+const align8=n=>Math.ceil(n/8)*8;
+const calcFrameBytes=slots=>align8(MODEL.FRAME_BASE_BYTES.v+slots*MODEL.SLOT_BYTES.v);
+const stringTotalBytes=len=>MODEL.STRING_OBJ_BYTES.v+align8(MODEL.ARRAY_HDR_BYTES.v+len);
+
+const P={
+ program:'basic',
+ mode:'rec',
+ xssKB:512,
+ localSlots:8,
+ iterN:6000,
+ /* Card 2 NMT */
+ threadModel:'platform',
+ threadCount:1000,
+ nmtXssKB:1024,
+ avgDepth:10,
+ heapXmxMB:512
+};
+
+const PRESETS={
+ basic:{program:'basic',xssKB:512,localSlots:4},
+ passByValue:{program:'passByValue',xssKB:512,localSlots:4},
+ recursionCrash:{program:'recursion',mode:'rec',xssKB:512,localSlots:8,iterN:6000},
+ recursionHeavy:{program:'recursion',mode:'rec',xssKB:512,localSlots:20,iterN:6000},
+ recursionIterative:{program:'recursion',mode:'iter',xssKB:256,localSlots:20,iterN:6000},
+ jaggedCovariance:{program:'jagged',xssKB:512,localSlots:4},
+ stringPlusLoop:{program:'stringLoop',mode:'plus',iterN:30},
+ stringBuilderLoop:{program:'stringLoop',mode:'sb',iterN:30},
+ multiThread:{program:'multiThread',xssKB:1024,threadModel:'platform',threadCount:1000,nmtXssKB:1024,avgDepth:10,heapXmxMB:512}
+};
+
+const PROGRAMS={
+ basic:{
+  title:'Stack vs Heap cơ bản (+ Pool, static & varargs)',
+  lines:[
+   'public static void main(String[] args) {',
+   '  int age = 25;',
+   '  String s1 = "Java", s2 = "Java";',
+   '  String s3 = new String("Java");',
+   '  int[] scores = {90, 85, 95};',
+   '  Person p = new Person("Minh", 30);',
+   '  Counter.count++;',
+   '  int total = sum(10, 20, 30); // varargs → int[]',
+   '  System.out.println(p.name + ":" + p.age + " sum=" + total);',
+   '}'
+  ]
+ },
+ passByValue:{
+  title:'Pass-by-Value: Primitive, Mutate & Re-assign',
+  lines:[
+   'void main() {',
+   '  int x = 10;',
+   '  int[] arr = {1, 2, 3};',
+   '  StringBuilder sb = new StringBuilder("Hello");',
+   '  modify(x, arr, sb);',
+   '  System.out.println("x=" + x + " arr[0]=" + arr[0] + " sb=" + sb);',
+   '}',
+   'void modify(int num, int[] a, StringBuilder b) {',
+   '  num = 999;            // đổi bản copy primitive',
+   '  a[0] = 777;           // mutate object chung trên Heap',
+   '  b.append(" World");   // mutate object chung trên Heap',
+   '  b = new StringBuilder("New"); // xoay mũi tên cục bộ!',
+   '}'
+  ]
+ },
+ jagged:{
+  title:'2D Jagged Array, equals vs deepEquals & Covariance',
+  lines:[
+   'void main() {',
+   '  int[][] a = { {1, 2}, {3, 4, 5, 6}, {7} };',
+   '  int[][] b = { {1, 2}, {3, 4, 5, 6}, {7} };',
+   '  System.out.println("Arrays.equals: " + Arrays.equals(a, b));',
+   '  System.out.println("deepEquals:    " + Arrays.deepEquals(a, b));',
+   '  Object[] o = new String[2]; // covariant: compile OK',
+   '  o[0] = "Java";              // runtime Klass String[] → OK',
+   '  o[1] = 42;                  // Integer vào String[] → BOOM!',
+   '}'
+  ]
+ },
+ multiThread:{
+  title:'2 Thread: Stack cô lập (an toàn) vs Heap dùng chung',
+  lines:[
+   'Account shared = new Account(100); // trên Heap (shared)',
+   '// Thread-1 và Thread-2 cùng gọi deposit(shared, 50):',
+   'void deposit(Account acc, int amt) {',
+   '  int localTmp = acc.balance; // đọc vào biến local trên Stack riêng',
+   '  localTmp = localTmp + amt;  // cộng trên Stack riêng (an toàn)',
+   '  acc.balance = localTmp;     // ghi lại Heap chung → race!',
+   '}'
+  ]
+ }
+};
+
+function getCodeLines(){
+ if(P.program==='recursion'){
+  const fb=calcFrameBytes(P.localSlots);
+  if(P.mode==='rec')return [
+   `void main() { // -Xss=${P.xssKB}k, mỗi frame = ${fb} B (${P.localSlots} locals)`,
+   `  long res = sumRec(${P.iterN});`,
+   '  System.out.println("sumRec = " + res);',
+   '}',
+   'long sumRec(int n) {',
+   '  if (n <= 0) return 0; // Base case',
+   '  return n + sumRec(n - 1); // JVM không có TCO → push frame mới!',
+   '}'
+  ];
+  return [
+   `void main() { // -Xss=${P.xssKB}k, chế độ vòng lặp`,
+   `  long res = sumIter(${P.iterN});`,
+   '  System.out.println("sumIter = " + res);',
+   '}',
+   'long sumIter(int n) {',
+   '  long acc = 0; // luôn chỉ dùng ĐÚNG 1 Stack Frame (O(1))',
+   '  for (int i = 1; i <= n; i++) acc += i;',
+   '  return acc;',
+   '}'
+  ];
+ }
+ if(P.program==='stringLoop'){
+  const n=Math.min(80,Math.max(4,P.iterN));
+  if(P.mode==='plus')return [
+   `void main() { // N = ${n} lần nối bằng toán tử +`,
+   '  String s = "";',
+   `  for (int i = 0; i < ${n}; i++) {`,
+   '    s = s + i + ","; // mỗi vòng cấp phát String mới + copy toàn bộ!',
+   '  }',
+   '  System.out.println("len = " + s.length());',
+   '}'
+  ];
+  return [
+   `void main() { // N = ${n} lần nối bằng StringBuilder`,
+   '  StringBuilder sb = new StringBuilder(); // cap ban đầu = 16',
+   `  for (int i = 0; i < ${n}; i++) {`,
+   '    sb.append(i).append(","); // ghi tại chỗ; đầy thì cap = cap*2 + 2',
+   '  }',
+   '  String s = sb.toString();',
+   '  System.out.println("len = " + s.length());',
+   '}'
+  ];
+ }
+ return PROGRAMS[P.program].lines;
+}
+
+/* ---------- Trạng thái mô phỏng nhân quả (Card 1) ---------- */
+let S=null, hist=[], stepAcc=0;
+
+function cloneState(s){return JSON.parse(JSON.stringify(s))}
+
+function makeInitialState(){
+ const guard=MODEL.GUARD_OVERHEAD_KB.v*1024;
+ const base={
+  program:P.program,mode:P.mode,step:0,line:1,done:false,error:null,
+  explain:'Sẵn sàng chạy. Bấm Tiếp → hoặc để mô phỏng chạy từng dòng.',
+  threads:[{name:'main',frames:[],stackUsedBytes:guard}],
+  heap:[],
+  nextAddr:0x100,
+  highlight:{ref:null,obj:null,field:null},
+  console:[],
+  totalAllocBytes:0,
+  opsCopied:0,
+  peakDepth:0,
+  /* cho recursion & stringLoop */
+  recDepth:0,recPhase:'init',recAcc:0,recUnwind:0,recFrameBytes:calcFrameBytes(P.localSlots),
+  strI:0,strN:Math.min(80,Math.max(4,P.iterN)),strLen:0,strCap:MODEL.SB_INIT_CAP.v,strText:''
+ };
+ return base;
+}
+
+function allocObj(s,{kind='object',type,label,fields=[],bytes=24,elemType=null}){
+ const id='o'+s.heap.length;
+ const addr='@0x'+s.nextAddr.toString(16).toUpperCase();
+ s.nextAddr+=4;
+ const obj={id,addr,kind,type,label,fields,bytes,elemType,reachable:true,fresh:true};
+ s.heap.push(obj);
+ s.totalAllocBytes+=bytes;
+ return obj;
+}
+
+function pushFrame(s,ti,name,line,locals=[],opStack=[],customBytes=null){
+ const t=s.threads[ti];
+ const fb=customBytes||calcFrameBytes(Math.max(2,locals.length+2));
+ const next=t.stackUsedBytes+fb;
+ if(next>P.xssKB*1024){
+  s.error=`StackOverflowError tại depth ${t.frames.length} (cần ${fmt(next/1024,1)} KB > -Xss ${P.xssKB} KB)`;
+  s.done=true;
+  return false;
+ }
+ t.frames.push({name,line,locals,opStack,bytes:fb});
+ t.stackUsedBytes=next;
+ s.peakDepth=Math.max(s.peakDepth,t.frames.length);
+ return true;
+}
+
+function popFrame(s,ti){
+ const t=s.threads[ti];
+ if(!t.frames.length)return null;
+ const f=t.frames.pop();
+ t.stackUsedBytes=Math.max(MODEL.GUARD_OVERHEAD_KB.v*1024,t.stackUsedBytes-f.bytes);
+ return f;
+}
+
+function recomputeReachability(s){
+ const byId=new Map(s.heap.map(o=>[o.id,o]));
+ for(const o of s.heap){o.reachable=false;o.fresh=false}
+ const q=[];
+ const mark=id=>{const o=byId.get(id);if(o&&!o.reachable){o.reachable=true;q.push(o)}};
+ for(const t of s.threads){
+  for(const f of t.frames){
+   for(const v of f.locals)if(v.ref)mark(v.ref);
+  }
+ }
+ for(const o of s.heap){
+  if(o.kind==='class'||o.kind==='pool')mark(o.id);
+ }
+ while(q.length){
+  const cur=q.shift();
+  for(const fld of cur.fields)if(fld.ref)mark(fld.ref);
+ }
+}
+
+function liveStats(s){
+ let liveBytes=0,liveCount=0,deadBytes=0,deadCount=0;
+ for(const o of s.heap){
+  if(o.reachable){liveBytes+=o.bytes;liveCount++}
+  else{deadBytes+=o.bytes;deadCount++}
+ }
+ return{liveBytes,liveCount,deadBytes,deadCount};
+}
+
+function advanceOne(s){
+ if(s.done||s.error)return;
+ s.highlight={ref:null,obj:null,field:null};
+ for(const o of s.heap)o.fresh=false;
+ const k=s.step;
+
+ if(s.program==='basic'){
+  if(k===0){
+   allocObj(s,{kind:'class',type:'Class<Counter>',label:'Counter.class',fields:[{name:'static count',val:'0'}],bytes:64});
+   const args=allocObj(s,{kind:'array',type:'String[]',label:'String[0]',fields:[{name:'length',val:'0'}],bytes:16});
+   pushFrame(s,0,'main(args)',1,[{name:'args',type:'String[]',ref:args.id}],[]);
+   s.line=1;
+   s.explain='Dòng 1: Đẩy Stack Frame main() lên JVM Stack. Object Counter.class (chứa static field count) đã nằm sẵn trên Heap (Metaspace chỉ giữ class metadata).';
+  }else if(k===1){
+   const f=s.threads[0].frames[0];
+   f.locals.push({name:'age',type:'int',val:'25'});
+   f.opStack=['bipush 25','istore_1'];
+   s.line=2;
+   s.explain='Dòng 2: int age = 25 — biến cục bộ kiểu primitive lưu GIÁ TRỊ 25 trực tiếp trong Local Variable Array của main() trên Stack.';
+  }else if(k===2){
+   const f=s.threads[0].frames[0];
+   const poolStr=allocObj(s,{kind:'pool',type:'String',label:'"Java"',fields:[{name:'value',val:'byte[4]'}],bytes:stringTotalBytes(4)});
+   f.locals.push({name:'s1',type:'String',ref:poolStr.id});
+   f.locals.push({name:'s2',type:'String',ref:poolStr.id});
+   f.opStack=['ldc "Java"'];
+   s.highlight={ref:'s2',obj:poolStr.id};
+   s.line=3;
+   s.explain='Dòng 3: Literal "Java" vào String Pool (nằm trong Heap). Cả s1 và s2 đều là tham chiếu trên Stack trỏ tới CÙNG 1 object → s1 == s2 là true.';
+  }else if(k===3){
+   const f=s.threads[0].frames[0];
+   const s3Obj=allocObj(s,{kind:'string',type:'String',label:'new String("Java")',fields:[{name:'value',val:'"Java"'}],bytes:stringTotalBytes(4)});
+   f.locals.push({name:'s3',type:'String',ref:s3Obj.id});
+   f.opStack=['new String'];
+   s.highlight={ref:'s3',obj:s3Obj.id};
+   s.line=4;
+   s.explain='Dòng 4: new String("Java") buộc cấp phát 1 object String MỚI ngoài String Pool trên Heap → s1 == s3 là false (khác địa chỉ), nhưng equals() là true.';
+  }else if(k===4){
+   const f=s.threads[0].frames[0];
+   const arr=allocObj(s,{kind:'array',type:'int[]',label:'int[3]',fields:[{name:'length',val:'3'},{name:'[0..2]',val:'90, 85, 95'}],bytes:align8(MODEL.ARRAY_HDR_BYTES.v+12)});
+   f.locals.push({name:'scores',type:'int[]',ref:arr.id});
+   f.opStack=['newarray int'];
+   s.highlight={ref:'scores',obj:arr.id};
+   s.line=5;
+   s.explain='Dòng 5: Mảng int[] luôn là object trên Heap (16 B header + 12 B phần tử + padding = 32 B). Biến scores trên Stack chỉ giữ địa chỉ trỏ sang Heap.';
+  }else if(k===5){
+   const f=s.threads[0].frames[0];
+   const minh=allocObj(s,{kind:'pool',type:'String',label:'"Minh"',fields:[{name:'value',val:'byte[4]'}],bytes:stringTotalBytes(4)});
+   const person=allocObj(s,{kind:'object',type:'Person',label:'Person',fields:[{name:'age (int)',val:'30'},{name:'name',ref:minh.id}],bytes:24});
+   f.locals.push({name:'p',type:'Person',ref:person.id});
+   f.opStack=['invokespecial <init>'];
+   s.highlight={ref:'p',obj:person.id};
+   s.line=6;
+   s.explain='Dòng 6: Object Person nằm trên Heap (Header 12B + fields + padding). Chú ý: field primitive p.age = 30 nằm BÊN TRONG object trên Heap, KHÔNG ở Stack!';
+  }else if(k===6){
+   const cls=s.heap.find(o=>o.kind==='class');
+   cls.fields[0].val='1';
+   s.threads[0].frames[0].opStack=['getstatic','iadd 1','putstatic'];
+   s.highlight={obj:cls.id};
+   s.line=7;
+   s.explain='Dòng 7: Counter.count++ sửa giá trị static field nằm trong object Counter.class trên Heap (HotSpot JDK 7+/17; Metaspace chỉ chứa định nghĩa class).';
+  }else if(k===7){
+   const va=allocObj(s,{kind:'array',type:'int[]',label:'varargs int[3]',fields:[{name:'length',val:'3'},{name:'[0..2]',val:'10, 20, 30'}],bytes:align8(MODEL.ARRAY_HDR_BYTES.v+12)});
+   pushFrame(s,0,'sum(int... nums)',8,[{name:'nums',type:'int[]',ref:va.id},{name:'acc',type:'int',val:'60'}],['10 + 20 + 30 → 60']);
+   s.highlight={ref:'nums',obj:va.id};
+   s.line=8;
+   s.explain='Dòng 8 (gọi hàm): Varargs sum(10, 20, 30) tự cấp phát 1 mảng int[3] trên Heap và đẩy Stack Frame sum() lên đỉnh Stack (LIFO).';
+  }else if(k===8){
+   popFrame(s,0);
+   const f=s.threads[0].frames[0];
+   f.locals.push({name:'total',type:'int',val:'60'});
+   f.opStack=['istore total'];
+   s.line=8;
+   s.explain='Dòng 8 (return): Pop frame sum() khỏi Stack tức thì (không cần GC). Mảng varargs int[3] trên Heap mất tham chiếu duy nhất → chuyển sang chờ GC!';
+  }else if(k===9){
+   s.console.push('Minh:30 sum=60');
+   s.line=9;
+   s.explain='Dòng 9: In kết quả ra console. Tất cả biến trong main() vẫn đang sống trên Stack.';
+  }else{
+   s.line=10;s.done=true;
+   s.explain='Hoàn thành! Hãy xem lại sự phân bố: primitive local trên Stack, object/array/String Pool/Class static trên Heap, còn mảng varargs đã thành rác chờ GC.';
+  }
+ }
+
+ else if(s.program==='passByValue'){
+  if(k===0){
+   pushFrame(s,0,'main()',1,[],[]);
+   s.line=1;
+   s.explain='Dòng 1: Đẩy Stack Frame main() lên Stack.';
+  }else if(k===1){
+   s.threads[0].frames[0].locals.push({name:'x',type:'int',val:'10'});
+   s.line=2;
+   s.explain='Dòng 2: Primitive cục bộ x = 10 nằm trực tiếp trong frame main().';
+  }else if(k===2){
+   const arr=allocObj(s,{kind:'array',type:'int[]',label:'int[3]',fields:[{name:'[0]',val:'1'},{name:'[1]',val:'2'},{name:'[2]',val:'3'}],bytes:32});
+   s.threads[0].frames[0].locals.push({name:'arr',type:'int[]',ref:arr.id});
+   s.highlight={ref:'arr',obj:arr.id};
+   s.line=3;
+   s.explain='Dòng 3: Cấp phát mảng {1, 2, 3} trên Heap; biến arr trên Stack lưu địa chỉ ' + arr.addr + '.';
+  }else if(k===3){
+   const sb=allocObj(s,{kind:'object',type:'StringBuilder',label:'StringBuilder',fields:[{name:'text',val:'"Hello"'}],bytes:56});
+   s.threads[0].frames[0].locals.push({name:'sb',type:'StringBuilder',ref:sb.id});
+   s.highlight={ref:'sb',obj:sb.id};
+   s.line=4;
+   s.explain='Dòng 4: Cấp phát StringBuilder("Hello") trên Heap tại ' + sb.addr + '; biến sb trên Stack trỏ tới đó.';
+  }else if(k===4){
+   const mf=s.threads[0].frames[0];
+   const arrRef=mf.locals.find(v=>v.name==='arr').ref;
+   const sbRef=mf.locals.find(v=>v.name==='sb').ref;
+   pushFrame(s,0,'modify(num, a, b)',8,[
+    {name:'num',type:'int',val:'10'},
+    {name:'a',type:'int[]',ref:arrRef},
+    {name:'b',type:'StringBuilder',ref:sbRef}
+   ],['copy values into frame']);
+   s.line=8;
+   s.explain='Dòng 5 → 8: PASS-BY-VALUE! Copy giá trị 10 vào num, copy địa chỉ mảng vào a, copy địa chỉ StringBuilder vào b. Cả 2 frame đang cùng trỏ tới 2 object trên Heap.';
+  }else if(k===5){
+   const f=s.threads[0].frames[1];
+   f.locals[0].val='999';
+   f.opStack=['num ← 999'];
+   s.line=9;
+   s.explain='Dòng 9: num = 999 chỉ sửa bản copy trong frame modify(). Biến x trong main() vẫn nguyên 10!';
+  }else if(k===6){
+   const arrObj=s.heap[0];
+   arrObj.fields[0].val='777';
+   s.threads[0].frames[1].opStack=['a[0] ← 777'];
+   s.highlight={ref:'a',obj:arrObj.id};
+   s.line=10;
+   s.explain='Dòng 10: a[0] = 777 đi theo mũi tên tham chiếu sang Heap và sửa trực tiếp mảng chung → cả main.arr lẫn modify.a đều thấy [777, 2, 3].';
+  }else if(k===7){
+   const sbObj=s.heap[1];
+   sbObj.fields[0].val='"Hello World"';
+   s.threads[0].frames[1].opStack=['append(" World")'];
+   s.highlight={ref:'b',obj:sbObj.id};
+   s.line=11;
+   s.explain='Dòng 11: b.append(" World") sửa trực tiếp object StringBuilder tại ' + sbObj.addr + ' trên Heap → main.sb cũng thấy "Hello World".';
+  }else if(k===8){
+   const sbNew=allocObj(s,{kind:'object',type:'StringBuilder',label:'StringBuilder',fields:[{name:'text',val:'"New"'}],bytes:56});
+   const f=s.threads[0].frames[1];
+   f.locals[2].ref=sbNew.id;
+   f.opStack=['b ← ' + sbNew.addr];
+   s.highlight={ref:'b',obj:sbNew.id};
+   s.line=12;
+   s.explain='Dòng 12: RE-ASSIGN! b = new StringBuilder("New") chỉ xoay mũi tên cục bộ modify.b sang object MỚI ' + sbNew.addr + '. Mũi tên main.sb KHÔNG HỀ DỊCH CHUYỂN!';
+  }else if(k===9){
+   popFrame(s,0);
+   s.line=13;
+   s.explain='Dòng 13: modify() return → POP frame modify(). Object StringBuilder("New") mất tham chiếu duy nhất → trở thành rác chờ GC!';
+  }else if(k===10){
+   s.console.push('x=10 arr[0]=777 sb=Hello World');
+   s.line=6;s.done=true;
+   s.explain='Dòng 6: Kết quả đúng x=10, arr[0]=777, sb=Hello World — bằng chứng trực quan Java luôn pass-by-value.';
+  }
+ }
+
+ else if(s.program==='jagged'){
+  if(k===0){
+   pushFrame(s,0,'main()',1,[],[]);
+   s.line=1;
+   s.explain='Dòng 1: Đẩy Stack Frame main().';
+  }else if(k===1){
+   const r0=allocObj(s,{kind:'array',type:'int[]',label:'a[0] int[2]',fields:[{name:'vals',val:'1, 2'}],bytes:24});
+   const r1=allocObj(s,{kind:'array',type:'int[]',label:'a[1] int[4]',fields:[{name:'vals',val:'3, 4, 5, 6'}],bytes:32});
+   const r2=allocObj(s,{kind:'array',type:'int[]',label:'a[2] int[1]',fields:[{name:'vals',val:'7'}],bytes:24});
+   const a=allocObj(s,{kind:'array',type:'int[][]',label:'int[3][] (a)',fields:[{name:'[0]',ref:r0.id},{name:'[1]',ref:r1.id},{name:'[2]',ref:r2.id}],bytes:32});
+   s.threads[0].frames[0].locals.push({name:'a',type:'int[][]',ref:a.id});
+   s.highlight={ref:'a',obj:a.id};
+   s.line=2;
+   s.explain='Dòng 2: Mảng 2D trong Java là MẢNG CÁC THAM CHIẾU trên Heap! Mảng ngoài int[3][] trỏ tới 3 mảng con độc lập có độ dài khác nhau (2, 4, 1).';
+  }else if(k===2){
+   const r0=allocObj(s,{kind:'array',type:'int[]',label:'b[0] int[2]',fields:[{name:'vals',val:'1, 2'}],bytes:24});
+   const r1=allocObj(s,{kind:'array',type:'int[]',label:'b[1] int[4]',fields:[{name:'vals',val:'3, 4, 5, 6'}],bytes:32});
+   const r2=allocObj(s,{kind:'array',type:'int[]',label:'b[2] int[1]',fields:[{name:'vals',val:'7'}],bytes:24});
+   const b=allocObj(s,{kind:'array',type:'int[][]',label:'int[3][] (b)',fields:[{name:'[0]',ref:r0.id},{name:'[1]',ref:r1.id},{name:'[2]',ref:r2.id}],bytes:32});
+   s.threads[0].frames[0].locals.push({name:'b',type:'int[][]',ref:b.id});
+   s.highlight={ref:'b',obj:b.id};
+   s.line=3;
+   s.explain='Dòng 3: Tạo mảng 2D b giống hệt nội dung nhưng là 4 object hoàn toàn khác địa chỉ trên Heap.';
+  }else if(k===3){
+   s.console.push('Arrays.equals: false');
+   s.threads[0].frames[0].opStack=['a[0]==b[0] → false'];
+   s.line=4;
+   s.explain='Dòng 4: Arrays.equals(a, b) chỉ so sánh tham chiếu tầng 1 (a[0] == b[0] là 2 địa chỉ khác nhau) → FALSE!';
+  }else if(k===4){
+   s.console.push('deepEquals:    true');
+   s.threads[0].frames[0].opStack=['deep compare → true'];
+   s.line=5;
+   s.explain='Dòng 5: Arrays.deepEquals(a, b) đi sâu vào từng mảng con so sánh phần tử int → TRUE.';
+  }else if(k===5){
+   const oArr=allocObj(s,{kind:'array',type:'String[]',elemType:'String',label:'String[2] (Klass)',fields:[{name:'[0]',val:'null'},{name:'[1]',val:'null'}],bytes:24});
+   s.threads[0].frames[0].locals.push({name:'o',type:'Object[]',ref:oArr.id});
+   s.highlight={ref:'o',obj:oArr.id};
+   s.line=6;
+   s.explain='Dòng 6: Array covariance! Kiểu tĩnh của biến o trên Stack là Object[], nhưng object thực trên Heap có Klass = String[2] (default null).';
+  }else if(k===6){
+   const js=allocObj(s,{kind:'pool',type:'String',label:'"Java"',fields:[{name:'value',val:'byte[4]'}],bytes:stringTotalBytes(4)});
+   const oArr=s.heap.find(o=>o.elemType==='String');
+   oArr.fields[0]={name:'[0]',ref:js.id};
+   s.highlight={obj:oArr.id};
+   s.line=7;
+   s.explain='Dòng 7: o[0] = "Java" — JVM kiểm tra runtime: "Java" là String, khớp với Klass String[] của mảng → gán thành công.';
+  }else if(k===7){
+   const oArr=s.heap.find(o=>o.elemType==='String');
+   s.highlight={obj:oArr.id};
+   s.line=8;
+   s.error='java.lang.ArrayStoreException: java.lang.Integer (mảng thực là String[])';
+   s.console.push('Exception in thread "main" java.lang.ArrayStoreException: java.lang.Integer');
+   s.done=true;
+   s.explain='Dòng 8: o[1] = 42 compile lọt vì o là Object[], nhưng lúc chạy JVM đối chiếu Klass thực String[] trên Heap và ném ArrayStoreException!';
+  }
+ }
+
+ else if(s.program==='multiThread'){
+  if(k===0){
+   s.threads=[
+    {name:'Thread-1',frames:[],stackUsedBytes:MODEL.GUARD_OVERHEAD_KB.v*1024},
+    {name:'Thread-2',frames:[],stackUsedBytes:MODEL.GUARD_OVERHEAD_KB.v*1024}
+   ];
+   const acc=allocObj(s,{kind:'object',type:'Account',label:'Account (shared)',fields:[{name:'balance (int)',val:'100'}],bytes:24});
+   pushFrame(s,0,'deposit(acc, 50)',3,[{name:'acc',type:'Account',ref:acc.id},{name:'amt',type:'int',val:'50'}],[]);
+   pushFrame(s,1,'deposit(acc, 50)',3,[{name:'acc',type:'Account',ref:acc.id},{name:'amt',type:'int',val:'50'}],[]);
+   s.highlight={obj:acc.id};
+   s.line=3;
+   s.explain='Dòng 1–3: Mỗi thread có JVM Stack riêng biệt, nhưng biến acc trên CẢ HAI Stack đều trỏ về CÙNG 1 object Account (balance=100) trên Shared Heap.';
+  }else if(k===1){
+   s.threads[0].frames[0].locals.push({name:'localTmp',type:'int',val:'100'});
+   s.line=4;
+   s.explain='Dòng 4 (Thread-1): Đọc acc.balance = 100 vào biến cục bộ localTmp trên Stack riêng của Thread-1.';
+  }else if(k===2){
+   s.threads[1].frames[0].locals.push({name:'localTmp',type:'int',val:'100'});
+   s.line=4;
+   s.explain='Dòng 4 (Thread-2): Chưa kịp đồng bộ, Thread-2 cũng đọc acc.balance = 100 vào localTmp trên Stack riêng của Thread-2!';
+  }else if(k===3){
+   s.threads[0].frames[0].locals[2].val='150';
+   s.threads[0].frames[0].opStack=['100 + 50 → 150'];
+   s.line=5;
+   s.explain='Dòng 5 (Thread-1): localTmp = 150. Biến localTmp của Thread-2 vẫn là 100 — chứng minh Stack per-thread hoàn toàn cô lập, thread-safe tự nhiên.';
+  }else if(k===4){
+   s.threads[1].frames[0].locals[2].val='150';
+   s.threads[1].frames[0].opStack=['100 + 50 → 150'];
+   s.line=5;
+   s.explain='Dòng 5 (Thread-2): Thread-2 tính localTmp = 150 trên Stack riêng của mình.';
+  }else if(k===5){
+   s.heap[0].fields[0].val='150';
+   s.highlight={obj:s.heap[0].id};
+   s.line=6;
+   s.explain='Dòng 6 (Thread-1): Ghi 150 lên acc.balance trên Shared Heap.';
+  }else if(k===6){
+   s.heap[0].fields[0].val='150';
+   s.highlight={obj:s.heap[0].id};
+   s.console.push('Account.balance = 150 (kỳ vọng 200 → Lost Update trên Shared Heap!)');
+   s.line=6;s.done=true;
+   s.explain='Dòng 6 (Thread-2): Ghi đè 150 lên cùng object Heap! Nạp 2 lần 50 nhưng mất 50 vì Heap dùng chung mà thiếu synchronized/Atomic (xem lab 11).';
+  }
+ }
+
+ else if(s.program==='recursion'){
+  const fb=s.recFrameBytes;
+  if(s.mode==='iter'){
+   if(s.recPhase==='init'){
+    pushFrame(s,0,'main()',2,[{name:'N',type:'int',val:String(P.iterN)}],[],fb);
+    pushFrame(s,0,'sumIter(n)',6,[{name:'n',type:'int',val:String(P.iterN)},{name:'acc',type:'long',val:'0'},{name:'i',type:'int',val:'1'}],[],fb);
+    s.recPhase='loop';s.recAcc=0;s.recDepth=0;s.line=6;
+    s.explain=`Chế độ vòng lặp: tổng độ sâu cố định 2 frame (main + sumIter, mỗi frame ${fb} B). Dù N = ${fmt(P.iterN)}, Stack sẽ KHÔNG tăng thêm frame nào.`;
+   }else if(s.recPhase==='loop'){
+    const batch=Math.max(1,Math.ceil(P.iterN/45));
+    const end=Math.min(P.iterN,s.recDepth+batch);
+    for(let i=s.recDepth+1;i<=end;i++)s.recAcc+=i;
+    s.recDepth=end;
+    const f=s.threads[0].frames[1];
+    f.locals[1].val=fmt(s.recAcc);
+    f.locals[2].val=String(end);
+    f.opStack=[`acc += ${end}`];
+    s.line=7;
+    s.explain=`Vòng lặp bước i = ${fmt(end)}/${fmt(P.iterN)}: độ sâu Stack giữ nguyên 2 frame (main + sumIter, dùng ${fmt(s.threads[0].stackUsedBytes/1024,1)} KB / ${P.xssKB} KB).`;
+    if(end>=P.iterN){
+     popFrame(s,0);
+     s.threads[0].frames[0].locals.push({name:'res',type:'long',val:fmt(s.recAcc)});
+     s.console.push(`sumIter(${P.iterN}) = ${s.recAcc} (độ sâu: hiện 1, đỉnh 2 frames — không tràn Stack!)`);
+     s.line=3;s.done=true;
+     s.explain=`Hoàn thành với N = ${fmt(P.iterN)}! Vòng lặp chỉ đạt đỉnh 2 frame (main + sumIter; còn 1 frame sau khi return) — an toàn tuyệt đối ngay cả với -Xss${P.xssKB}k.`;
+    }
+   }
+  }else{
+   /* Đệ quy thực sự: đẩy từng frame theo đúng luật byte (độ sâu luôn tính gồm cả main) */
+   if(s.recPhase==='init'){
+    pushFrame(s,0,'main()',2,[{name:'N',type:'int',val:String(P.iterN)}],[],fb);
+    s.recPhase='down';s.recDepth=0;s.line=2;
+    s.explain=`Bắt đầu sumRec(${fmt(P.iterN)}) với -Xss${P.xssKB}k (hữu dụng ${P.xssKB-MODEL.GUARD_OVERHEAD_KB.v} KB), mỗi frame ${fb} B (${P.localSlots} locals). Độ sâu hiện tại = 1 (main).`;
+   }else if(s.recPhase==='down'){
+    const batch=P.iterN<=25?1:Math.max(1,Math.ceil(Math.min(P.iterN,6000)/55));
+    for(let b=0;b<batch;b++){
+     const curN=P.iterN-s.recDepth;
+     const nextUsed=s.threads[0].stackUsedBytes+fb;
+     if(nextUsed>P.xssKB*1024){
+      const totalDepth=s.recDepth+1;
+      s.error=`StackOverflowError tại depth ${totalDepth} (gồm main, frame=${fb} B, đã dùng ${fmt(s.threads[0].stackUsedBytes/1024,1)} KB / ${P.xssKB} KB)`;
+      s.console.push(`Exception in thread "main" java.lang.StackOverflowError (depth=${totalDepth})`);
+      s.line=7;s.done=true;
+      s.explain=`TRÀN STACK! Tại độ sâu ${fmt(totalDepth)} frame (gồm main), thêm 1 frame (${fb} B) vượt giới hạn -Xss${P.xssKB}k → JVM ném StackOverflowError.`;
+      break;
+     }
+     s.threads[0].stackUsedBytes=nextUsed;
+     s.recDepth++;
+     s.peakDepth=Math.max(s.peakDepth,s.recDepth+1);
+     /* Lưu mẫu khung đỉnh & đáy để vẽ mượt */
+     const fr={name:`sumRec(${curN})`,line:7,locals:[{name:'n',type:'int',val:String(curN)},{name:`+${P.localSlots-1} slots`,type:'',val:`${fb} B`}],opStack:[],bytes:fb};
+     if(s.threads[0].frames.length<6)s.threads[0].frames.push(fr);
+     else{s.threads[0].frames[4]=s.threads[0].frames[5];s.threads[0].frames[5]=fr}
+     if(curN<=0){
+      s.recPhase='up';s.recUnwind=s.recDepth;s.recAcc=P.iterN*(P.iterN+1)/2;
+      s.line=6;
+      s.explain=`Chạm base case n = 0 tại độ sâu ${fmt(s.recDepth+1)} frame (gồm main, dùng ${fmt(s.threads[0].stackUsedBytes/1024,1)} KB / ${P.xssKB} KB)! Bắt đầu unwind (pop frame).`;
+      break;
+     }
+    }
+    if(!s.error&&s.recPhase==='down'){
+     s.line=7;
+     s.explain=`Đang đệ quy sâu ${fmt(s.recDepth+1)} frame (gồm main) — Stack đã chiếm ${fmt(s.threads[0].stackUsedBytes/1024,1)} KB / ${P.xssKB} KB (${Math.round(s.threads[0].stackUsedBytes/(P.xssKB*1024)*100)}%).`;
+    }
+   }else if(s.recPhase==='up'){
+    const batch=Math.max(1,Math.ceil(s.recDepth/15));
+    const popN=Math.min(s.recUnwind,batch);
+    s.recUnwind-=popN;
+    s.threads[0].stackUsedBytes=Math.max(MODEL.GUARD_OVERHEAD_KB.v*1024+fb,s.threads[0].stackUsedBytes-popN*fb);
+    if(s.recUnwind<=0){
+     s.threads[0].frames.length=1;
+     s.threads[0].frames[0].locals.push({name:'res',type:'long',val:fmt(s.recAcc)});
+     s.console.push(`sumRec(${P.iterN}) = ${s.recAcc} (độ sâu: hiện 1, đỉnh ${s.peakDepth} frames)`);
+     s.line=3;s.done=true;
+     s.explain=`Unwind xong! Đỉnh đạt ${fmt(s.peakDepth)} frame (hiện còn 1 frame main) — thành công vì tổng bộ nhớ đỉnh < -Xss${P.xssKB}k.`;
+    }else{
+     s.line=7;
+     s.explain=`Đang return & pop frame: độ sâu hiện tại còn ${fmt(s.recUnwind+1)} frame (gồm main).`;
+    }
+   }
+  }
+ }
+
+ else if(s.program==='stringLoop'){
+  const n=s.strN;
+  if(s.mode==='plus'){
+   if(k===0){
+    const empty=allocObj(s,{kind:'pool',type:'String',label:'""',fields:[{name:'len',val:'0'}],bytes:stringTotalBytes(0)});
+    pushFrame(s,0,'main()',2,[{name:'s',type:'String',ref:empty.id},{name:'i',type:'int',val:'0'}],[]);
+    s.line=2;
+    s.explain='Dòng 2: Khởi tạo s trỏ tới "" trong String Pool. Chuẩn bị lặp ' + n + ' lần nối chuỗi bằng toán tử +.';
+   }else if(s.strI<n){
+    const chunk=s.strI+',';
+    s.strLen+=chunk.length;
+    s.strText+=chunk;
+    const preview=s.strText.length>14?'"'+s.strText.slice(0,11)+'…"':'"'+s.strText+'"';
+    const nextStr=allocObj(s,{kind:'string',type:'String',label:`String[${s.strLen}]`,fields:[{name:'val',val:preview}],bytes:stringTotalBytes(s.strLen)});
+    s.opsCopied+=s.strLen;
+    const f=s.threads[0].frames[0];
+    f.locals[0].ref=nextStr.id;
+    f.locals[1].val=String(s.strI);
+    f.opStack=[`copy ${s.strLen} bytes`];
+    s.highlight={ref:'s',obj:nextStr.id};
+    s.strI++;
+    s.line=4;
+    s.explain=`Vòng i = ${s.strI-1}: Tạo object String MỚI (${nextStr.bytes} B), copy toàn bộ ${s.strLen} ký tự. Chuỗi cũ mất tham chiếu thành rác trên Heap!`;
+   }else{
+    s.console.push(`len = ${s.strLen} | cấp phát ${s.heap.length-1} String mới, tổng copy = ${fmt(s.opsCopied)} ký tự (O(n²))`);
+    s.line=6;s.done=true;
+    s.explain=`Xong ${n} vòng lặp String +: để lại ${s.heap.length-2} String rác trên Heap và phải copy tổng cộng ${fmt(s.opsCopied)} ký tự (tăng bậc hai O(n²))!`;
+   }
+  }else{
+   if(k===0){
+    const buf=allocObj(s,{kind:'array',type:'byte[]',label:`byte[${MODEL.SB_INIT_CAP.v}]`,fields:[{name:'cap',val:String(MODEL.SB_INIT_CAP.v)},{name:'len',val:'0'}],bytes:align8(MODEL.ARRAY_HDR_BYTES.v+MODEL.SB_INIT_CAP.v)});
+    const sb=allocObj(s,{kind:'object',type:'StringBuilder',label:'StringBuilder',fields:[{name:'value',ref:buf.id},{name:'count',val:'0'}],bytes:24});
+    pushFrame(s,0,'main()',2,[{name:'sb',type:'StringBuilder',ref:sb.id},{name:'i',type:'int',val:'0'}],[]);
+    s.highlight={ref:'sb',obj:sb.id};
+    s.line=2;
+    s.explain='Dòng 2: new StringBuilder() cấp phát 1 object StringBuilder + 1 mảng byte[16] làm buffer trên Heap.';
+   }else if(s.strI<n){
+    const chunk=s.strI+',';
+    const sb=s.heap[1];
+    let resized=false;
+    if(s.strLen+chunk.length>s.strCap){
+     s.strCap=Math.max(s.strLen+chunk.length,s.strCap*2+2);
+     const newBuf=allocObj(s,{kind:'array',type:'byte[]',label:`byte[${s.strCap}]`,fields:[{name:'cap',val:String(s.strCap)},{name:'len',val:String(s.strLen+chunk.length)}],bytes:align8(MODEL.ARRAY_HDR_BYTES.v+s.strCap)});
+     sb.fields[0].ref=newBuf.id;
+     s.opsCopied+=s.strLen+chunk.length;
+     resized=true;
+     s.highlight={obj:newBuf.id};
+    }else{
+     const curBuf=s.heap.find(o=>o.id===sb.fields[0].ref);
+     curBuf.fields[1].val=String(s.strLen+chunk.length);
+     s.opsCopied+=chunk.length;
+     s.highlight={obj:curBuf.id};
+    }
+    s.strLen+=chunk.length;
+    s.strText+=chunk;
+    sb.fields[1].val=String(s.strLen);
+    const f=s.threads[0].frames[0];
+    f.locals[1].val=String(s.strI);
+    f.opStack=[resized?`grow cap → ${s.strCap}`:`append "${chunk}"`];
+    s.strI++;
+    s.line=4;
+    s.explain=resized
+     ?`Vòng i = ${s.strI-1}: Buffer đầy → nhân đôi cap = old*2+2 = ${s.strCap}, copy sang mảng byte[] mới (mảng cũ thành rác).`
+     :`Vòng i = ${s.strI-1}: Ghi trực tiếp "${chunk}" vào buffer có sẵn (${s.strLen}/${s.strCap}) — KHÔNG cấp phát object mới!`;
+   }else if(s.strI===n){
+    const preview=s.strText.length>14?'"'+s.strText.slice(0,11)+'…"':'"'+s.strText+'"';
+    const fin=allocObj(s,{kind:'string',type:'String',label:`String[${s.strLen}]`,fields:[{name:'val',val:preview}],bytes:stringTotalBytes(s.strLen)});
+    s.opsCopied+=s.strLen;
+    s.threads[0].frames[0].locals.push({name:'s',type:'String',ref:fin.id});
+    s.highlight={ref:'s',obj:fin.id};
+    s.strI++;
+    s.line=6;
+    s.explain='Dòng 6: sb.toString() tạo đúng 1 String kết quả duy nhất từ buffer.';
+   }else{
+    s.console.push(`len = ${s.strLen} | chỉ tạo ${s.heap.length} object, tổng copy = ${fmt(s.opsCopied)} ký tự (O(n))`);
+    s.line=7;s.done=true;
+    s.explain=`Xong ${n} vòng lặp StringBuilder: rác ít hơn rất nhiều và tổng ký tự copy chỉ O(n) = ${fmt(s.opsCopied)}!`;
+   }
+  }
+ }
+
+ s.step++;
+ recomputeReachability(s);
+}
+
+function stepForward(){
+ if(S.done||S.error)return;
+ hist.push(cloneState(S));
+ if(hist.length>120)hist.shift();
+ advanceOne(S);
+ renderUI();
+}
+function stepBack(){
+ if(!hist.length)return;
+ S=hist.pop();
+ renderUI();
+}
+function runToEnd(){
+ let guard=0;
+ while(!S.done&&!S.error&&guard<400){advanceOne(S);guard++}
+ renderUI();
+}
+
+function reset(){
+ hist=[];stepAcc=0;
+ S=makeInitialState();
+ advanceOne(S); /* đẩy bước 0 ngay để có hình rõ ràng */
+ renderUI();
+ updateControlsVisibility();
+}
+
+/* ---------- Vẽ Canvas Card 1: Stack ↔ Heap + Arrows ---------- */
+const cv=$('#memCanvas');
+
+function roundRect(g,x,y,w,h,r){
+ g.beginPath();
+ g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
+ g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
+}
+
+function drawArrow(g,x1,y1,x2,y2,col,hl,vertical=false){
+ g.save();
+ g.strokeStyle=col;g.fillStyle=col;
+ g.lineWidth=hl?2.6:1.6;
+ g.beginPath();
+ g.moveTo(x1,y1);
+ let a;
+ if(vertical){
+  /* Route smoothly down along right edge */
+  const bend=Math.max(12,Math.min(26,Math.abs(y2-y1)*0.12));
+  g.bezierCurveTo(x1+bend,y1,x2+bend,y2,x2,y2);
+  a=Math.PI;
+ }else if(x2>=x1){
+  const dx=Math.max(24,Math.abs(x2-x1)*0.45);
+  g.bezierCurveTo(x1+dx,y1,x2-dx,y2,x2,y2);
+  a=0;
+ }else{
+  /* Heap→Heap arrow loops slightly right */
+  const bend=Math.max(18,Math.abs(y2-y1)*0.22);
+  g.bezierCurveTo(x1+bend,y1,x2+bend,y2,x2,y2);
+  a=Math.PI;
+ }
+ g.stroke();
+ const sz=hl?7:5.5;
+ g.beginPath();
+ g.moveTo(x2,y2);
+ g.lineTo(x2-sz*Math.cos(a-0.42),y2-sz*Math.sin(a-0.42));
+ g.lineTo(x2-sz*Math.cos(a+0.42),y2-sz*Math.sin(a+0.42));
+ g.closePath();g.fill();
+ g.restore();
+}
+
+function drawMem(){
+ if(!S)return;
+ const {g,W,H}=fit(cv);
+ g.clearRect(0,0,W,H);
+ const cInk=color('ink'),cMute=color('mute'),cLine=color('line'),cPanel=color('panel'),cCard=color('card');
+ const cBlue=color('blue'),cGreen=color('green'),cRed=color('red'),cAmber=color('amber'),cViolet=color('violet');
+ const cPoolBg=color('poolbg'),cClsBg=color('clsbg'),cDeadBg=color('deadbg');
+
+ const pad=10,vertical=W<520;
+ const gap=vertical?12:32;
+ const stackX=pad,stackY=pad;
+ const stackW=vertical?(W-pad*2-14):Math.floor((W-pad*2-gap)*0.45);
+ const stackH=vertical?Math.floor((H-pad*2-gap)*0.44):(H-pad*2);
+ const heapX=vertical?pad:(pad+stackW+gap);
+ const heapY=vertical?(pad+stackH+gap):pad;
+ const heapW=vertical?(W-pad*2-14):(W-pad-heapX);
+ const heapH=vertical?(H-pad-heapY):(H-pad*2);
+
+ /* Background panels */
+ roundRect(g,stackX,stackY,stackW,stackH,8);
+ g.fillStyle=cPanel;g.fill();g.strokeStyle=cLine;g.lineWidth=1;g.stroke();
+
+ roundRect(g,heapX,heapY,heapW,heapH,8);
+ g.fillStyle=cPanel;g.fill();g.strokeStyle=cLine;g.stroke();
+
+ /* Column headers (clamped to panel width so never overlaps) */
+ g.font='700 12px "Inter Tight",Inter,sans-serif';
+ g.fillStyle=cInk;g.textBaseline='top';
+ g.fillText(S.threads.length>1?'JVM STACKS (Per-Thread)':'JVM STACK (Thread: main)',stackX+10,stackY+8,stackW-20);
+ g.fillText('JAVA HEAP (Shared)',heapX+10,heapY+8,heapW-20);
+
+ /* Stack capacity bar (single thread or main) */
+ const t0=S.threads[0];
+ const pct=Math.min(1,t0.stackUsedBytes/(P.xssKB*1024));
+ const barY=stackY+26,barW=stackW-20;
+ roundRect(g,stackX+10,barY,barW,10,4);
+ g.fillStyle=cCard;g.fill();g.strokeStyle=cLine;g.stroke();
+ roundRect(g,stackX+10,barY,Math.max(4,barW*pct),10,4);
+ g.fillStyle=S.error&&S.error.includes('Stack')?cRed:(pct>0.75?cAmber:cBlue);
+ g.fill();
+ g.font='11px "JetBrains Mono",ui-monospace,Consolas,monospace';g.fillStyle=cMute;
+ g.fillText(`${fmt(t0.stackUsedBytes/1024,1)} / ${P.xssKB} KB (-Xss)`,stackX+10,barY+14,barW);
+
+ /* Collect arrow anchor points */
+ const refPorts=[]; /* {x,y,toId,hl,fromHeap} */
+ const objAnchors=new Map(); /* id -> {lx,rx,cy,y,h} */
+
+ /* ---------- Draw Stack Frames (LIFO: bottom-up) ---------- */
+ const sTopY=barY+32,sBotY=stackY+stackH-10;
+ const availSH=sBotY-sTopY;
+
+ if(S.threads.length===2){
+  const eachH=Math.floor((availSH-12)/2);
+  S.threads.forEach((th,ti)=>{
+   const ty=sTopY+ti*(eachH+12);
+   roundRect(g,pad+8,ty,stackW-16,eachH,6);
+   g.fillStyle=cCard;g.fill();
+   g.strokeStyle=ti===0?cBlue:cViolet;g.lineWidth=1.5;g.stroke();
+   g.font='700 11.5px "Inter Tight",sans-serif';
+   g.fillStyle=ti===0?cBlue:cViolet;
+   g.fillText(`${th.name} Stack (cô lập)`,pad+16,ty+7);
+   let fy=ty+24;
+   th.frames.forEach(fr=>{
+    g.font='600 11px monospace';g.fillStyle=cInk;
+    g.fillText(fr.name,pad+16,fy);fy+=17;
+    fr.locals.forEach(v=>{
+     g.font='11.5px monospace';
+     if(v.ref){
+      g.fillStyle=cBlue;
+      const txt=`${v.name} →`;
+      g.fillText(txt,pad+20,fy);
+      const px=pad+stackW-16;
+      g.beginPath();g.arc(px,fy+5,3.5,0,7);g.fill();
+      refPorts.push({x:px,y:fy+5,toId:v.ref,hl:false,fromHeap:false,col:ti===0?cBlue:cViolet});
+     }else{
+      g.fillStyle=cGreen;
+      g.fillText(`${v.name} = ${v.val}`,pad+20,fy);
+     }
+     fy+=17;
+    });
+    if(fr.opStack&&fr.opStack.length){
+     g.fillStyle=cMute;g.font='10.5px monospace';
+     g.fillText('op: '+fr.opStack.join(' '),pad+20,fy+2);
+    }
+   });
+  });
+ }else{
+  const frames=t0.frames;
+  const isDeepRec=S.program==='recursion'&&S.mode==='rec'&&S.recDepth>5;
+  const shown=frames.slice();
+  const fGap=7;
+  let curY=sBotY;
+  shown.forEach((fr,idx)=>{
+   const isTop=idx===shown.length-1;
+   const rows=fr.locals.length+(fr.opStack&&fr.opStack.length?1:0);
+   const fh=Math.min(Math.max(46,24+rows*18),Math.floor((availSH-(shown.length-1)*fGap)/Math.max(1,shown.length)));
+   const fy=curY-fh;
+   if(fy<sTopY)return;
+   roundRect(g,pad+10,fy,stackW-20,fh,6);
+   g.fillStyle=cCard;g.fill();
+   g.strokeStyle=isTop?(S.error?cRed:cAmber):cLine;
+   g.lineWidth=isTop?2:1;g.stroke();
+
+   g.font='700 11.5px monospace';g.fillStyle=isTop?cInk:cMute;
+   g.fillText(fr.name,pad+18,fy+6);
+   g.font='10.5px monospace';g.fillStyle=cMute;
+   const bLbl=fr.bytes+' B';
+   g.fillText(bLbl,pad+stackW-18-g.measureText(bLbl).width,fy+6);
+
+   let ly=fy+23;
+   fr.locals.forEach(v=>{
+    if(ly>fy+fh-12)return;
+    g.font='11px monospace';
+    if(v.ref){
+     const hl=S.highlight.ref===v.name&&isTop;
+     g.fillStyle=hl?cAmber:cBlue;
+     const target=S.heap.find(o=>o.id===v.ref);
+     const addrStr=target?target.addr:'';
+     g.fillText(`${v.name} = ${addrStr}`,pad+18,ly);
+     const px=pad+stackW-10;
+     g.beginPath();g.arc(px,ly+5,3.5,0,7);g.fill();
+     refPorts.push({x:px,y:ly+5,toId:v.ref,hl,fromHeap:false,col:hl?cAmber:cBlue});
+    }else{
+     g.fillStyle=v.type?cGreen:cMute;
+     g.fillText(`${v.name}${v.type?' = ':': '}${v.val}`,pad+18,ly);
+    }
+    ly+=16;
+   });
+   if(fr.opStack&&fr.opStack.length&&ly<=fy+fh-11){
+    g.font='10.5px monospace';g.fillStyle=cViolet;
+    g.fillText('op: '+fr.opStack.join(' · '),pad+18,ly);
+   }
+   curY=fy-fGap;
+   if(isDeepRec&&idx===2){
+    const hidden=Math.max(0,S.recDepth-4);
+    g.font='700 11px monospace';g.fillStyle=cAmber;
+    const msg=`⋮ +${fmt(hidden)} frames trên Stack ⋮`;
+    g.fillText(msg,pad+Math.max(12,(stackW-g.measureText(msg).width)/2),curY-12);
+    curY-=22;
+   }
+  });
+ }
+
+ /* ---------- Draw Heap Objects ---------- */
+ const hTopY=heapY+28,hBotY=heapY+heapH-24;
+ const availHH=hBotY-hTopY;
+
+ /* In stringLoop with many dead objects, render compact grid + live object */
+ if(S.program==='stringLoop'&&S.heap.length>7){
+  const liveObjs=S.heap.filter(o=>o.reachable);
+  const deadObjs=S.heap.filter(o=>!o.reachable);
+  let hy=hTopY;
+  liveObjs.forEach(o=>{
+   const oh=Math.min(62,Math.max(44,24+o.fields.length*16));
+   roundRect(g,heapX+10,hy,heapW-20,oh,6);
+   g.fillStyle=o.kind==='pool'?cPoolBg:cCard;g.fill();
+   g.strokeStyle=S.highlight.obj===o.id?cAmber:cBlue;g.lineWidth=S.highlight.obj===o.id?2:1.2;g.stroke();
+   g.font='700 11px monospace';g.fillStyle=cInk;
+   g.fillText(`${o.addr} ${o.label}`,heapX+16,hy+6);
+   g.font='10px monospace';g.fillStyle=cMute;
+   const sz=o.bytes+' B';g.fillText(sz,heapX+heapW-16-g.measureText(sz).width,hy+6);
+   let fy=hy+22;
+   o.fields.forEach(fld=>{
+    g.font='11px monospace';
+    if(fld.ref){
+     const tgt=S.heap.find(x=>x.id===fld.ref);
+     g.fillStyle=cBlue;g.fillText(`${fld.name} → ${tgt?tgt.addr:''}`,heapX+18,fy);
+     refPorts.push({x:heapX+heapW-12,y:fy+5,toId:fld.ref,hl:false,fromHeap:true,col:cBlue});
+    }else{
+     g.fillStyle=cGreen;g.fillText(`${fld.name}: ${fld.val}`,heapX+18,fy);
+    }
+    fy+=15;
+   });
+   objAnchors.set(o.id,{lx:heapX+10,rx:heapX+heapW-10,cy:hy+oh/2});
+   hy+=oh+8;
+  });
+
+  /* Dead objects pile */
+  const deadH=Math.max(60,hBotY-hy-4);
+  roundRect(g,heapX+10,hy,heapW-20,deadH,6);
+  g.fillStyle=cDeadBg;g.fill();
+  g.save();g.setLineDash([4,3]);g.strokeStyle=cRed;g.stroke();g.restore();
+  g.font='700 11px "Inter Tight",sans-serif';g.fillStyle=cRed;
+  const deadBytes=deadObjs.reduce((a,b)=>a+b.bytes,0);
+  g.fillText(`Object mất tham chiếu (chờ GC): ${deadObjs.length} objects · ${fmt(deadBytes)} B`,heapX+16,hy+7);
+  const cols=Math.max(3,Math.floor((heapW-36)/26));
+  const maxShow=Math.min(deadObjs.length,cols*Math.max(1,Math.floor((deadH-30)/20)));
+  for(let i=0;i<maxShow;i++){
+   const cx=heapX+18+(i%cols)*26;
+   const cy=hy+26+Math.floor(i/cols)*20;
+   roundRect(g,cx,cy,21,14,3);
+   g.fillStyle=cCard;g.fill();g.strokeStyle=cRed;g.lineWidth=1;g.stroke();
+   g.font='9px monospace';g.fillStyle=cMute;
+   g.fillText('S'+i,cx+3,cy+3);
+  }
+ }else{
+  const objs=S.heap;
+  const n=objs.length;
+  if(n===0){
+   g.font='12.5px Inter,sans-serif';g.fillStyle=cMute;
+   g.fillText(S.program==='recursion'?'Đệ quy primitive: không cấp phát object mới trên Heap.':'(Chưa có object trên Heap)',heapX+14,hTopY+14);
+  }else{
+   const twoCol=n>=6&&heapW>=310;
+   const gapY=n>=8&&!twoCol?4:7,gapX=8;
+   const colW=twoCol?Math.floor((heapW-20-gapX)/2):heapW-20;
+   const perCol=twoCol?Math.ceil(n/2):n;
+   const maxBoxH=Math.floor((availHH-(perCol-1)*gapY)/perCol);
+   const minBoxH=n>=8&&!twoCol?32:38;
+
+   objs.forEach((o,i)=>{
+    const col=twoCol?Math.floor(i/perCol):0;
+    const row=twoCol?(i%perCol):i;
+    const ox=heapX+10+col*(colW+gapX);
+    const naturalH=24+Math.max(1,o.fields.length)*15;
+    const oh=Math.min(Math.max(minBoxH,naturalH),Math.max(minBoxH,maxBoxH));
+    const oy=hTopY+row*(Math.min(62,maxBoxH)+gapY);
+    if(oy+oh>hBotY+6)return;
+
+    roundRect(g,ox,oy,colW,oh,6);
+    if(!o.reachable)g.fillStyle=cDeadBg;
+    else if(o.kind==='pool')g.fillStyle=cPoolBg;
+    else if(o.kind==='class')g.fillStyle=cClsBg;
+    else g.fillStyle=cCard;
+    g.fill();
+
+    g.save();
+    if(!o.reachable)g.setLineDash([4,3]);
+    g.strokeStyle=S.highlight.obj===o.id?cAmber:(!o.reachable?cRed:(o.kind==='pool'?cViolet:(o.kind==='class'?cGreen:cLine)));
+    g.lineWidth=S.highlight.obj===o.id?2:1.2;
+    g.stroke();
+    g.restore();
+
+    /* Badge & title */
+    const tag=o.kind==='pool'?'Pool':(o.kind==='class'?'Class':(!o.reachable?'GC?':''));
+    g.font='700 10.5px monospace';
+    g.fillStyle=!o.reachable?cRed:cInk;
+    g.fillText(`${o.addr} ${o.label}`,ox+7,oy+5);
+    if(tag){
+     const tw=g.measureText(tag).width+8;
+     roundRect(g,ox+colW-tw-5,oy+4,tw,14,3);
+     g.fillStyle=!o.reachable?cRed:(o.kind==='pool'?cViolet:cGreen);g.fill();
+     g.fillStyle='#fff';g.font='700 9.5px Inter,sans-serif';
+     g.fillText(tag,ox+colW-tw-1,oy+6);
+    }
+
+    let fy=oy+21;
+    o.fields.forEach(fld=>{
+     if(fy>oy+oh-10)return;
+     g.font='10.5px monospace';
+     if(fld.ref){
+      const tgt=S.heap.find(x=>x.id===fld.ref);
+      g.fillStyle=cViolet;
+      g.fillText(`${fld.name} → ${tgt?tgt.addr:''}`,ox+8,fy);
+      refPorts.push({x:ox+colW-4,y:fy+5,toId:fld.ref,hl:S.highlight.obj===o.id,fromHeap:true,col:cViolet});
+     }else{
+      g.fillStyle=!o.reachable?cMute:cGreen;
+      g.fillText(`${fld.name}: ${fld.val}`,ox+8,fy);
+     }
+     fy+=14;
+    });
+    objAnchors.set(o.id,{lx:ox,rx:ox+colW,cy:oy+oh/2});
+   });
+  }
+ }
+
+ /* Metaspace footnote strip at bottom of Heap column */
+ g.font='10.5px Inter,sans-serif';g.fillStyle=cMute;
+ g.fillText('Metaspace (off-heap): class metadata & bytecode (static field nằm trong Class ở Heap)',heapX+10,heapY+heapH-16,heapW-20);
+
+ /* ---------- Draw Reference Arrows ---------- */
+ refPorts.forEach(p=>{
+  const tgt=objAnchors.get(p.toId);
+  if(!tgt)return;
+  if(p.fromHeap||vertical){
+   drawArrow(g,p.x,p.y,tgt.rx,tgt.cy,p.col,p.hl,vertical&&!p.fromHeap);
+  }else{
+   drawArrow(g,p.x,p.y,tgt.lx,tgt.cy,p.col,p.hl,false);
+  }
+ });
+}
+
+/* ---------- Card 2: Bộ tính toán nhiều Thread & NMT ---------- */
+const nmtCv=$('#nmtCanvas');
+
+function calcNmt(){
+ const isV=P.threadModel==='virtual';
+ const stackNeedKB=MODEL.THREAD_INIT_COMMIT_KB.v+P.avgDepth*MODEL.WEB_FRAME_KB.v;
+ const usableKB=Math.max(0,P.nmtXssKB-MODEL.GUARD_OVERHEAD_KB.v);
+ const overflowRisk=!isV&&(P.avgDepth*MODEL.WEB_FRAME_KB.v>usableKB);
+ const touchedKB=Math.min(P.nmtXssKB,Math.ceil(stackNeedKB/MODEL.OS_PAGE_KB.v)*MODEL.OS_PAGE_KB.v);
+
+ let reservedStackMB,committedStackMB,heapThreadMB;
+ if(!isV){
+  reservedStackMB=P.threadCount*P.nmtXssKB/1024;
+  committedStackMB=P.threadCount*touchedKB/1024;
+  heapThreadMB=P.threadCount*MODEL.THREAD_HEAP_OBJ_BYTES.v/(1024*1024);
+ }else{
+  const carriers=MODEL.CARRIER_THREADS.v;
+  reservedStackMB=carriers*P.nmtXssKB/1024;
+  committedStackMB=carriers*touchedKB/1024;
+  /* Virtual thread stack chunk trên Heap: nhẹ hơn frame native nhờ chỉ giữ phần khung Java đang hoạt động */
+  const vChunkBytes=MODEL.VTHREAD_BASE_BYTES.v+P.avgDepth*256;
+  heapThreadMB=P.threadCount*vChunkBytes/(1024*1024);
+ }
+ const metaspaceCodeMB=64;
+ const totalCommittedMB=P.heapXmxMB+committedStackMB+metaspaceCodeMB;
+ return{
+  isV,touchedKB,overflowRisk,reservedStackMB,committedStackMB,heapThreadMB,
+  metaspaceCodeMB,totalCommittedMB,threadCount:P.threadCount,avgDepth:P.avgDepth
+ };
+}
+
+function drawNmt(){
+ const c=calcNmt();
+ const {g,W,H}=fit(nmtCv);
+ g.clearRect(0,0,W,H);
+ const cInk=color('ink'),cMute=color('mute'),cLine=color('line'),cPanel=color('panel');
+ const cBlue=color('blue'),cAmber=color('amber'),cRed=color('red'),cGreen=color('green'),cViolet=color('violet');
+
+ const bars=[
+  {label:'Heap (-Xmx)\n[Runtime thấy]',val:P.heapXmxMB,col:cBlue},
+  {label:'Thread trên Heap\n[Runtime thấy]',val:c.heapThreadMB,col:cViolet},
+  {label:'Native Stack\nReserved (-Xss×N)',val:c.reservedStackMB,col:cAmber},
+  {label:'Native Stack\nCommitted (RSS)',val:c.committedStackMB,col:c.committedStackMB>=150?cRed:cGreen}
+ ];
+ const maxV=Math.max(256,...bars.map(b=>b.val))*1.18;
+ const padL=16,padR=16,padT=28,padB=44;
+ const chartH=H-padT-padB;
+ const bw=Math.min(100,Math.floor((W-padL-padR)/bars.length-16));
+ const stepX=(W-padL-padR)/bars.length;
+
+ /* Grid lines */
+ g.strokeStyle=cLine;g.lineWidth=1;
+ for(let i=0;i<=3;i++){
+  const y=padT+chartH*(1-i/3);
+  g.beginPath();g.moveTo(padL,y);g.lineTo(W-padR,y);g.stroke();
+ }
+
+ bars.forEach((b,i)=>{
+  const cx=padL+stepX*i+stepX/2;
+  const bh=Math.max(3,(b.val/maxV)*chartH);
+  const x=cx-bw/2,y=padT+chartH-bh;
+  roundRect(g,x,y,bw,bh,5);
+  g.fillStyle=b.col;g.fill();
+
+  g.font='700 12px "JetBrains Mono",ui-monospace,Consolas,monospace';g.fillStyle=cInk;g.textAlign='center';
+  g.fillText(fmt(b.val,b.val<10?1:0)+' MB',cx,y-8);
+
+  g.font='11px Inter,sans-serif';g.fillStyle=cMute;
+  b.label.split('\n').forEach((ln,li)=>g.fillText(ln,cx,padT+chartH+14+li*14));
+ });
+ g.textAlign='left';
+
+ tiles($('#nmtReadouts'),[
+  ['Thread trên Heap',fmt(c.heapThreadMB,1)+' MB',c.heapThreadMB>P.heapXmxMB*0.8],
+  ['Stack Reserved',fmt(c.reservedStackMB,1)+' MB',false],
+  ['Stack Committed (RSS)',fmt(c.committedStackMB,1)+' MB',c.committedStackMB>=150],
+  ['Nguy cơ StackOverflow',c.overflowRisk?'CÓ (tràn -Xss!)':'Không',c.overflowRisk]
+ ]);
+
+ const thrDisplay=c.isV?`${MODEL.CARRIER_THREADS.v} carrier + ${P.threadCount} virtual (trên Heap)`:`${P.threadCount} platform threads`;
+ $('#nmtPreview').textContent=
+`Total (ước tính): committed≈${fmt(Math.round(c.totalCommittedMB*1024))}KB (~${fmt(c.totalCommittedMB,0)} MB)
+- Java Heap  (Xmx=${P.heapXmxMB}MB, thread objs/chunks≈${fmt(c.heapThreadMB,1)}MB)  ← Runtime.getRuntime()
+- Thread     (reserved=${fmt(Math.round(c.reservedStackMB*1024))}KB, committed=${fmt(Math.round(c.committedStackMB*1024))}KB)  ← ${thrDisplay}
+- Class+Code (committed≈${c.metaspaceCodeMB*1024}KB)`;
+}
+
+/* ---------- Cập nhật UI chung ---------- */
+function renderCode(){
+ const lines=getCodeLines();
+ $('#codeBox').innerHTML=lines.map((ln,i)=>{
+  const num=i+1;
+  const cls=num===S.line?(S.error?'cline errline':'cline active'):'cline';
+  return `<div class="${cls}"><span class="ln">${num}</span><span>${esc(ln)}</span></div>`;
+ }).join('');
+}
+
+function renderUI(){
+ renderCode();
+ const sb=$('#stepExplain');
+ sb.textContent=S.explain;
+ sb.className='step-banner'+(S.error?' err':(S.done?' ok':''));
+ $('#btnPrev').disabled=!hist.length;
+ $('#btnNext').disabled=S.done||!!S.error;
+ $('#btnEnd').disabled=S.done||!!S.error;
+ $('#miniConsole').textContent=S.console.length?S.console.join('\n'):'(chưa có output)';
+
+ const st=liveStats(S);
+ const depth=S.program==='recursion'&&S.mode==='rec'?(S.recPhase==='up'?S.recUnwind+1:S.recDepth+1):S.threads[0].frames.length;
+ const usedKB=S.threads[0].stackUsedBytes/1024;
+ const kpi4=S.program==='stringLoop'
+  ?['Tổng ký tự copy',fmt(S.opsCopied),P.mode==='plus'&&S.opsCopied>300]
+  :(S.error?['Trạng thái','Lỗi runtime',true]:['Tổng cấp phát Heap',fmt(S.totalAllocBytes)+' B',false]);
+
+ tiles($('#readouts'),[
+  ['Độ sâu Stack (hiện / đỉnh)',`${fmt(depth)} / ${fmt(S.peakDepth)} (${fmt(usedKB,1)} KB)`,!!S.error&&S.error.includes('Stack')],
+  ['Heap đang sống',`${st.liveCount} obj · ${fmt(st.liveBytes)} B`,false],
+  ['Rác chờ GC',`${st.deadCount} obj · ${fmt(st.deadBytes)} B`,st.deadCount>=5],
+  kpi4
+ ]);
+ drawMem();
+}
+
+/* ---------- Controls ---------- */
+const presetList=[
+ ['basic','1. Stack vs Heap'],
+ ['passByValue','2. Pass-by-Value'],
+ ['jaggedCovariance','3. 2D & Covariance'],
+ ['recursionCrash','4. Đệ quy tràn Stack'],
+ ['recursionHeavy','5. Frame nặng'],
+ ['recursionIterative','6. Đổi sang Vòng lặp'],
+ ['stringPlusLoop','7. String + (loop)'],
+ ['stringBuilderLoop','8. StringBuilder'],
+ ['multiThread','9. Multi-Thread']
+];
+$('#presetBar').innerHTML=presetList.map(([k,l])=>`<button type="button" data-p="${k}">${esc(l)}</button>`).join('');
+
+const rBox=$('#ranges');
+const ctl={
+ xssKB:range(rBox,{id:'r-xss',label:'Stack mỗi thread (-Xss)',min:256,max:2048,step:128,value:P.xssKB,fmt:v=>v+' KB',hint:'Dùng cho kịch bản Đệ quy (tương ứng -Xss256k..-Xss2048k)',onInput:v=>{P.xssKB=v;reset()}}),
+ localSlots:range(rBox,{id:'r-slots',label:'Số biến cục bộ / frame',min:2,max:24,step:2,value:P.localSlots,fmt:v=>`${v} slots (${calcFrameBytes(v)} B)`,hint:'Nhiều biến local hơn → mỗi Stack Frame phình to → tràn sớm hơn',onInput:v=>{P.localSlots=v;reset()}}),
+ iterN:range(rBox,{id:'r-n',label:'Số bước / độ sâu N',min:4,max:8000,step:100,value:P.iterN,fmt:v=>fmt(v),hint:'Đệ quy dùng tới 8.000; vòng lặp String tự giới hạn tối đa 80',onInput:v=>{P.iterN=v;reset()}})
+};
+
+const modeSegEl=$('#modeSeg');
+let modeSegKind='';
+modeSegEl.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-v]');if(!b)return;
+ P.mode=b.dataset.v;
+ for(const ch of modeSegEl.children)ch.setAttribute('aria-pressed',ch.dataset.v===P.mode);
+ reset();
+});
+function renderModeSeg(kind,options){
+ if(modeSegKind!==kind){
+  modeSegKind=kind;
+  modeSegEl.innerHTML=options.map(([v,l])=>`<button type="button" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+ }
+ for(const ch of modeSegEl.children)ch.setAttribute('aria-pressed',ch.dataset.v===P.mode);
+}
+
+function updateControlsVisibility(){
+ const isRec=P.program==='recursion';
+ const isStr=P.program==='stringLoop';
+ $('#modeRow').hidden=!(isRec||isStr);
+ if(isRec){
+  $('#modeLabel').textContent='Cách cài đặt tính tổng';
+  renderModeSeg('rec',[['rec','Đệ quy (O(n) Stack)'],['iter','Vòng lặp (1 Frame)']]);
+  ctl.iterN.el.min=100;ctl.iterN.el.max=8000;ctl.iterN.el.step=100;ctl.iterN.set(P.iterN);
+  $('#ctrlNote').textContent='Thử tăng số biến local để thấy StackOverflowError xảy ra sớm hơn, hoặc đổi sang Vòng lặp.';
+ }else if(isStr){
+  $('#modeLabel').textContent='Cách nối chuỗi trong vòng lặp';
+  renderModeSeg('str',[['plus','String + (O(n²))'],['sb','StringBuilder (O(n))']]);
+  P.iterN=Math.min(80,Math.max(4,P.iterN));
+  ctl.iterN.el.min=4;ctl.iterN.el.max=80;ctl.iterN.el.step=2;ctl.iterN.set(P.iterN);
+  $('#ctrlNote').textContent='So sánh số lượng rác trên Heap và tổng ký tự copy giữa String + và StringBuilder.';
+ }else{
+  $('#ctrlNote').textContent='Dùng nút ← Trước / Tiếp → để đi chậm từng dòng code và quan sát mũi tên tham chiếu.';
+ }
+ ctl.xssKB.el.closest('.row').hidden=!isRec;
+ ctl.localSlots.el.closest('.row').hidden=!isRec;
+ ctl.iterN.el.closest('.row').hidden=!(isRec||isStr);
+ const t=PROGRAMS[P.program]?PROGRAMS[P.program].title:(isRec?'Đệ quy vs Vòng lặp & StackOverflowError':'String + trong vòng lặp vs StringBuilder');
+ $('#stageTitle').textContent=t;
+}
+
+/* Card 2 controls */
+const tmSeg=seg($('#threadModelSeg'),[['platform','Platform Thread (JDK 17)'],['virtual','Virtual Thread (JDK 21+)']],P.threadModel,v=>{P.threadModel=v;drawNmt()});
+const nmtBox=$('#nmtRanges');
+const nmtCtl={
+ threadCount:range(nmtBox,{id:'r-tc',label:'Số thread đang chạy',min:10,max:2000,step:10,value:P.threadCount,fmt:v=>fmt(v),onInput:v=>{P.threadCount=v;drawNmt()}}),
+ nmtXssKB:range(nmtBox,{id:'r-nxss',label:'Stack mỗi thread (-Xss)',min:256,max:2048,step:128,value:P.nmtXssKB,fmt:v=>v+' KB',onInput:v=>{P.nmtXssKB=v;drawNmt()}}),
+ avgDepth:range(nmtBox,{id:'r-dep',label:'Độ sâu call stack TB',min:5,max:400,step:5,value:P.avgDepth,fmt:v=>v+' frames',onInput:v=>{P.avgDepth=v;drawNmt()}}),
+ heapXmxMB:range(nmtBox,{id:'r-xmx',label:'Heap tối đa (-Xmx)',min:256,max:2048,step:128,value:P.heapXmxMB,fmt:v=>v+' MB',onInput:v=>{P.heapXmxMB=v;drawNmt()}})
+};
+
+let activePreset='basic';
+function markPreset(name){
+ activePreset=name;
+ $$('#presetBar button').forEach(b=>b.classList.toggle('preset-active',b.dataset.p===name));
+}
+
+function applyPreset(name){
+ const pr=PRESETS[name];if(!pr)return;
+ Object.assign(P,pr);
+ for(const k in ctl)if(pr[k]!=null)ctl[k].set(P[k]);
+ for(const k in nmtCtl)if(pr[k]!=null)nmtCtl[k].set(P[k]);
+ if(pr.threadModel)tmSeg.set(P.threadModel);
+ markPreset(name);
+ reset();
+ drawNmt();
+ L.play();
+ $('#btnPlay').textContent='Tạm dừng';
+}
+
+$('#presetBar').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)applyPreset(b.dataset.p)});
+$('#btnNext').addEventListener('click',()=>{L.pause();$('#btnPlay').textContent='Tiếp tục';stepForward()});
+$('#btnPrev').addEventListener('click',()=>{L.pause();$('#btnPlay').textContent='Tiếp tục';stepBack()});
+$('#btnEnd').addEventListener('click',()=>{L.pause();$('#btnPlay').textContent='Tiếp tục';runToEnd()});
+
+$('#memLegend').innerHTML=
+ '<span><i style="background:var(--amber)"></i>Frame đỉnh / đang chạy</span>'+
+ '<span><i style="background:var(--green)"></i>Primitive / Class mirror</span>'+
+ '<span><i style="background:var(--blue)"></i>Tham chiếu (Stack → Heap)</span>'+
+ '<span><i style="background:var(--violet)"></i>String Pool / Heap → Heap</span>'+
+ '<span><i style="background:var(--red)"></i>Mất tham chiếu (chờ GC) / Lỗi</span>';
+
+/* ---------- Hàm kiểm tra thử thách ---------- */
+const CHECKS={
+ ch1:()=>{
+  if(P.program!=='recursion')return{ok:false,msg:'Hãy mở kịch bản Đệ quy (số 4, 5 hoặc 6) trên tab Mô phỏng trước.'};
+  if(P.iterN<3500)return{ok:false,msg:`N hiện tại là ${fmt(P.iterN)} — cần đặt N ≥ 3.500.`};
+  if(P.xssKB>512)return{ok:false,msg:`-Xss đang là ${P.xssKB} KB — không được vượt quá 512 KB.`};
+  if(S.error)return{ok:false,msg:`Chương trình bị lỗi: ${S.error}.`};
+  if(!S.done)return{ok:false,msg:'Mô phỏng chưa chạy xong — bấm "Chạy hết" hoặc đợi chạy xong.'};
+  return{ok:true,msg:`Hoàn thành N = ${fmt(P.iterN)} với -Xss${P.xssKB}k (${P.mode==='iter'?'Vòng lặp, 1 frame':`Đệ quy, frame ${calcFrameBytes(P.localSlots)} B`}) không bị StackOverflowError!`};
+ },
+ ch2:()=>{
+  const c=calcNmt();
+  if(c.threadCount<800)return{ok:false,msg:`Số thread trên Card 2 đang là ${c.threadCount} — cần đặt ≥ 800.`};
+  if(c.avgDepth<200)return{ok:false,msg:`Độ sâu call stack trên Card 2 đang là ${c.avgDepth} — cần đặt ≥ 200 frame.`};
+  if(c.overflowRisk)return{ok:false,msg:'Đang có nguy cơ StackOverflowError vì -Xss nhỏ hơn độ sâu 200 frame!'};
+  if(c.committedStackMB>=150)return{ok:false,msg:`Native Stack Committed đang là ${fmt(c.committedStackMB,1)} MB (≥ 150 MB). Giảm -Xss không giảm được Committed với Platform Thread!`};
+  return{ok:true,msg:`Đạt! Với ${fmt(c.threadCount)} Virtual Threads (độ sâu ${c.avgDepth}), Native Stack Committed chỉ còn ${fmt(c.committedStackMB,1)} MB (< 150 MB) và không tràn stack.`};
+ }
+};
+
+/* ---------- Vòng lặp & khởi động ---------- */
+function tick(dt){
+ if(!S||S.done||S.error)return;
+ const interval=(S.program==='recursion'||S.program==='stringLoop')?0.12:1.25;
+ stepAcc+=dt;
+ if(stepAcc>=interval){
+  stepAcc=0;
+  stepForward();
+ }
+}
+
+const L=loop({step:tick,draw:()=>{},dt:0.04,speed:1});
+transport(L,{reset:()=>{reset();drawNmt()},speeds:[[0.5,'0.5×'],[1,'1×'],[2,'2×'],[5,'5×']]});
+onResize(cv,drawMem);onTheme(drawMem);
+onResize(nmtCv,drawNmt);onTheme(drawNmt);
+
+start({MODEL,PRESETS,CHECKS,applyPreset});
+markPreset('basic');
+reset();
+drawNmt();
+}
+</script>
+</body>
+</html>
