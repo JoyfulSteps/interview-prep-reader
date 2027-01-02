@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Senior Board</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&display=swap">
+<link rel="stylesheet" href="./app.css?v=94093d11d0">
+<meta name="description" content="Trang đọc khoá học Senior Backend: bài học, câu hỏi phỏng vấn, tình huống, bài tập.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<script>try{var m=(JSON.parse(localStorage.getItem('senior-board-v1')||'{}').set||{}).mode;if(m)document.documentElement.dataset.mode=m}catch(e){}</script>
+</head>
+<body>
+<header id="bar">
+  <button id="b-back" class="ic" aria-label="Quay lại" hidden><svg viewBox="0 0 24 24"><path d="M20 12H5M11 5.5 4.5 12l6.5 6.5"/></svg></button>
+  <button id="b-menu" class="ic" aria-label="Danh sách bài"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <a id="b-title" href="#">Senior Board</a>
+  <button id="b-search" class="ic" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+  <button id="b-set" class="ic" aria-label="Cỡ chữ và sáng tối"><b>Aa</b></button>
+  <i id="prog"></i>
+</header>
+<div id="find" hidden><span id="f-t"></span><button id="f-p" class="ic" aria-label="Chỗ trước"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button><button id="f-n" class="ic" aria-label="Chỗ sau"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><button id="f-x" class="ic" aria-label="Đóng tìm trong bài"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+<div id="app">
+  <nav id="side" aria-label="Các bài trong tuần"></nav>
+  <main id="main"><div class="band"><h1>Senior Board</h1><p>Lộ trình Senior Backend: 16 tuần, từ JVM đến system design.</p></div><p id="boot" class="load">Đang tải danh sách bài…</p></main>
+  <aside id="toc" aria-label="Mục lục"></aside>
+</div>
+<a id="trail" hidden></a>
+<div id="dock" hidden><a id="d-p" aria-label="Bài trước"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></a><button id="d-toc"><small>Mục lục</small><span id="d-sec"></span></button><a id="d-n" aria-label="Bài sau"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></a></div>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="s-menu" class="sheet left"><div class="sh"><strong id="m-t"></strong><button class="ic" data-x aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sb" id="m-b"></div></dialog>
+<dialog id="s-toc" class="sheet"><div class="sh"><strong>Mục lục</strong><button class="ic" data-x aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sb" id="t-b"></div></dialog>
+<dialog id="s-set" class="sheet"><div class="sh"><strong>Hiển thị</strong><button class="ic" data-x aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="sb" id="set-b">
+  <fieldset data-k="mode"><legend>Nền</legend><button data-v="">Theo máy</button><button data-v="light">Sáng</button><button data-v="dark">Tối</button></fieldset>
+  <fieldset data-k="size"><legend>Cỡ chữ</legend><button data-v="15">Nhỏ</button><button data-v="">Vừa</button><button data-v="18.5">Lớn</button><button data-v="21">Rất lớn</button></fieldset>
+  <fieldset data-k="lh"><legend>Giãn dòng</legend><button data-v="1.55">Sát</button><button data-v="">Vừa</button><button data-v="1.95">Thoáng</button></fieldset>
+  <fieldset data-k="font"><legend>Kiểu chữ</legend><button data-v="">Không chân</button><button data-v="serif">Có chân</button></fieldset>
+  <fieldset data-k="wrap"><legend>Dòng code dài</legend><button data-v="">Vuốt ngang</button><button data-v="1">Tự xuống dòng</button></fieldset>
+</div></dialog>
+<dialog id="s-search"><form id="q-f"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tìm bài, mục, từ khoá"><button type="button" data-x>Đóng</button></form><div id="q-s"></div><div id="q-r"></div></dialog>
+<dialog id="s-zoom"><div class="sh"><strong id="z-t"></strong><button class="ic" id="z-m" aria-label="Thu nhỏ"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="ic" id="z-p" aria-label="Phóng to"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button class="ic" data-x aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="z-b"></div></dialog>
+<dialog id="s-drill"><div class="sh"><strong id="dr-t"></strong><span id="dr-n"></span><button class="ic" data-x aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="dr-b"></div><div id="dr-f"></div></dialog>
+<dialog id="s-lab"><div class="sh"><strong id="l-t"></strong><button class="ic" data-x aria-label="Đóng lab"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><iframe id="l-f" title="Lab tương tác"></iframe></dialog>
+<script src="./app.js?v=94093d11d0" data-v="94093d11d0"></script>
+</body>
+</html>
